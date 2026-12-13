@@ -1,17 +1,12 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import SiteHeader from './components/SiteHeader.vue'
 import SiteFooter from './components/SiteFooter.vue'
+import { featureTabs } from './data/features'
 
-
-const features = [
-  { icon: 'bx-code-alt', title: '现代语法', desc: '缩进块、模式匹配、推导式、生成器、闭包与异常体系。' },
-  { icon: 'bx-shape-square', title: '类型系统', desc: 'class / interface、类型注解与泛型、联合与可选类型。' },
-  { icon: 'bx-git-branch', title: '并发原语', desc: 'async/await、go 协程、chan 通道、select 与 Lock。' },
-  { icon: 'bx-chip', title: '原生速度', desc: '四平台函数级 JIT（x86-64 / x86 / arm64 / arm32），热点自动编译。' },
-  { icon: 'bx-library', title: '标准库', desc: '30 个内置模块，含完整 JSON、哈希编码与内嵌 SQLite。' },
-  { icon: 'bx-cog', title: '工程化', desc: '统一 CLI xen：包管理、单文件打包、C/C++ 扩展与一键自更新。' },
-]
+// 特性演示：切换 tab 展示对应语言的演示代码（数据来自 src/data/features.js）
+const activeFeature = ref(featureTabs[0].key)
+const currentFeature = computed(() => featureTabs.find(f => f.key === activeFeature.value))
 
 const tabs = [
   {
@@ -91,17 +86,38 @@ ch = <span class="b">chan</span>()
     </header>
 
     <!-- 特性 -->
-    <section id="features" class="py-16">
+    <section id="features" class="py-16 border-b border-line">
       <div class="wrap">
         <div class="sec-head">
           <h2>一门语言，应有尽有</h2>
-          <p>现代语法、原生速度、完整标准库与工程化工具链</p>
+          <p>现代语法、原生速度、完整标准库与工程化工具链 —— 点选查看代码</p>
         </div>
-        <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-          <div v-for="f in features" :key="f.title" class="card-surface">
-            <div class="icon-box"><i :class="`bx ${f.icon}`"></i></div>
-            <h3 class="font-bold mb-1.5">{{ f.title }}</h3>
-            <p class="text-muted text-sm leading-relaxed">{{ f.desc }}</p>
+
+        <div class="feature-demo">
+          <!-- 可切换的特性 tab -->
+          <div class="feature-tabs" role="tablist">
+            <button
+              v-for="f in featureTabs" :key="f.key"
+              class="feature-tab"
+              :class="activeFeature === f.key ? 'is-active' : ''"
+              role="tab"
+              :aria-selected="activeFeature === f.key"
+              @click="activeFeature = f.key"
+            >
+              <i :class="`bx ${f.icon}`"></i>
+              <span>{{ f.title }}</span>
+            </button>
+          </div>
+
+          <!-- 演示代码窗口 -->
+          <div class="feature-code">
+            <div class="code-bar">
+              <span class="dots"><i></i><i></i><i></i></span>
+              <span class="code-name">{{ currentFeature.file }}</span>
+              <span class="code-lang">x-lang</span>
+            </div>
+            <pre><code v-html="currentFeature.code"></code></pre>
+            <p class="feature-desc"><i :class="`bx ${currentFeature.icon}`"></i>{{ currentFeature.desc }}</p>
           </div>
         </div>
       </div>
@@ -272,4 +288,101 @@ ch = <span class="b">chan</span>()
 .hero-code .f { color: #d2a8ff; }
 .hero-code .n { color: #79c0ff; }
 .hero-code .b { color: #7ee787; }
+
+/* 特性演示区：tab + 代码窗口 */
+.feature-demo {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+@media (min-width: 900px) {
+  .feature-demo { grid-template-columns: 220px 1fr; gap: 1.25rem; }
+}
+.feature-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+}
+@media (min-width: 900px) {
+  .feature-tabs { flex-direction: column; flex-wrap: nowrap; }
+}
+.feature-tab {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .7rem .9rem;
+  border: 1px solid var(--borderColor-default);
+  border-radius: 8px;
+  background: var(--bgColor-default);
+  color: var(--fgColor-muted);
+  font-size: .9rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s, background .15s, color .15s;
+}
+.feature-tab i { font-size: 1.2rem; color: var(--fgColor-accent); }
+.feature-tab:hover { border-color: var(--borderColor-accent-muted); color: var(--fgColor-default); }
+.feature-tab.is-active {
+  border-color: var(--borderColor-success-muted);
+  background: var(--bgColor-success-muted);
+  color: var(--fgColor-default);
+}
+.feature-tab.is-active i { color: var(--fgColor-success); }
+
+.feature-code {
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0d1117;
+  border: 1px solid #30363d;
+  box-shadow: var(--shadow-floating);
+  min-height: 340px;
+  display: flex;
+  flex-direction: column;
+}
+.feature-code .code-bar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: .7rem 1rem;
+  background: #161b22;
+  border-bottom: 1px solid #30363d;
+}
+.feature-code .code-lang {
+  margin-left: auto;
+  color: #6e7681;
+  font-size: .75rem;
+  font-family: theme('fontFamily.mono');
+  text-transform: uppercase;
+}
+.feature-code pre {
+  margin: 0;
+  padding: 1.4rem 1.5rem;
+  overflow-x: auto;
+  font-size: .85rem;
+  line-height: 1.8;
+  font-family: theme('fontFamily.mono');
+  color: #e6edf3;
+  flex: 1;
+}
+/* v-html 注入的 token span：scoped 样式无法命中，需用 :deep() */
+.feature-code :deep(.c) { color: #8b949e; }
+.feature-code :deep(.k) { color: #ff7b72; }
+.feature-code :deep(.f) { color: #d2a8ff; }
+.feature-code :deep(.n) { color: #79c0ff; }
+.feature-code :deep(.s) { color: #a5d6ff; }
+.feature-code :deep(.b) { color: #7ee787; }
+.feature-code :deep(.t) { color: #ffa657; }
+.feature-desc {
+  margin: 0;
+  padding: .8rem 1.2rem;
+  background: #161b22;
+  border-top: 1px solid #30363d;
+  color: #9198a1;
+  font-size: .85rem;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+.feature-desc i { color: #7ee787; font-size: 1.1rem; }
 </style>
