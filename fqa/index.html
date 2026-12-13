@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <meta name="description" content="x-lang 常见问题：安装、语言特性、包机制、性能实现与参与贡献。" />
   <title>常见问题 — x-lang</title>
   <link rel="icon" type="image/png" href="/assets/logo-512.png" />
@@ -12,6 +15,19 @@
       document.documentElement.setAttribute('data-color-mode', t);
       document.documentElement.setAttribute('data-theme', t === 'dark' ? 'primer-dark' : 'primer-light');
     } catch (e) {}
+  </script>
+  <script>
+    window.addEventListener('load', function () {
+      setTimeout(function () {
+        if (document.getElementById('app').childElementCount > 0) return;
+        var k = 'rxlang-recovered-' + location.pathname;
+        try {
+          if (sessionStorage.getItem(k)) return;
+          sessionStorage.setItem(k, '1');
+        } catch (e) {}
+        location.reload(true);
+      }, 2500);
+    });
   </script>
 </head>
 <body>

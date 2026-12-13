@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <meta name="description" content="x-lang —— 脚本语言，原生速度。Python 风格的语法，单个 xen 可执行文件内置编译器、虚拟机与 JIT，无需运行时，写完即跑，也能打包成独立程序。" />
   <meta name="keywords" content="x-lang, xen, 脚本语言, JIT, SLJIT, 编译器, 虚拟机, 编程语言" />
   <title>x-lang — 脚本语言，原生速度</title>
@@ -13,6 +16,19 @@
       document.documentElement.setAttribute('data-color-mode', t);
       document.documentElement.setAttribute('data-theme', t === 'dark' ? 'primer-dark' : 'primer-light');
     } catch (e) {}
+  </script>
+  <script>
+    window.addEventListener('load', function () {
+      setTimeout(function () {
+        if (document.getElementById('app').childElementCount > 0) return;
+        var k = 'rxlang-recovered-' + location.pathname;
+        try {
+          if (sessionStorage.getItem(k)) return;
+          sessionStorage.setItem(k, '1');
+        } catch (e) {}
+        location.reload(true);
+      }, 2500);
+    });
   </script>
 </head>
 <body>
