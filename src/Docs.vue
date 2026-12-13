@@ -148,8 +148,8 @@ watch(currentId, () => nextTick(() => {
         <input v-model="query" type="text" placeholder="搜索文档…"
           class="w-full pl-9 pr-3 py-2 rounded-lg text-sm bg-transparent text-fg outline-none"
           style="border:1px solid var(--borderColor-default)" />
-        <div v-if="results.length" class="absolute z-20 left-0 right-0 top-full mt-1 rounded-lg overflow-hidden shadow-floating"
-          style="background:var(--bgColor-default);border:1px solid var(--borderColor-default)">
+        <div v-if="results.length" class="absolute z-20 left-0 right-0 top-full mt-1 rounded-lg overflow-y-auto shadow-floating"
+          style="background:var(--bgColor-default);border:1px solid var(--borderColor-default);max-height:min(420px,60vh)">
           <button v-for="r in results" :key="r.id" @click="navigate(r.id)"
             class="block w-full text-left px-3 py-2 text-sm hover:bg-surface text-fg">
             <span class="block font-medium">{{ r.title }}</span>
@@ -180,16 +180,34 @@ watch(currentId, () => nextTick(() => {
         <span class="text-muted text-sm">{{ currentDoc.title }}</span>
       </div>
 
-      <div v-if="sidebarOpen" class="lg:hidden mb-6 p-4 rounded-lg max-h-80 overflow-y-auto"
+      <div v-if="sidebarOpen" class="lg:hidden mb-6 p-4 rounded-lg"
         style="background:var(--bgColor-muted);border:1px solid var(--borderColor-default)">
-        <input v-model="query" type="text" placeholder="搜索文档…"
-          class="w-full px-3 py-2 rounded-lg text-sm bg-transparent text-fg outline-none mb-3"
-          style="border:1px solid var(--borderColor-default)" />
-        <div v-for="g in grouped" :key="g.label" class="mb-3">
-          <div class="text-muted text-xs font-bold uppercase mb-1">{{ g.label }}</div>
-          <button v-for="d in g.items" :key="d.id" @click="navigate(d.id)"
-            class="block w-full text-left px-2 py-1 text-sm"
-            :class="currentId === d.id ? 'text-link font-semibold' : 'text-muted'">{{ d.title }}</button>
+        <div class="relative mb-3">
+          <i class="bx bx-search absolute left-3 top-2.5 text-muted"></i>
+          <input v-model="query" type="text" placeholder="搜索文档…"
+            class="w-full pl-9 pr-3 py-2 rounded-lg text-sm bg-transparent text-fg outline-none"
+            style="border:1px solid var(--borderColor-default)" />
+        </div>
+
+        <!-- 有搜索词时展示结果 -->
+        <div v-if="query.trim()" class="max-h-72 overflow-y-auto">
+          <div class="text-muted text-xs font-bold uppercase mb-2 px-1">搜索结果 · {{ results.length }} 篇</div>
+          <button v-for="r in results" :key="r.id" @click="navigate(r.id)"
+            class="block w-full text-left px-2 py-2 rounded-md text-sm hover:bg-surface text-fg">
+            <span class="block font-medium">{{ r.title }}</span>
+            <span class="block text-muted text-xs">{{ r.id }}</span>
+          </button>
+          <p v-if="!results.length" class="text-muted text-sm px-2 py-3">没有匹配的文档</p>
+        </div>
+
+        <!-- 无搜索词时展示目录 -->
+        <div v-else class="max-h-72 overflow-y-auto">
+          <div v-for="g in grouped" :key="g.label" class="mb-3">
+            <div class="text-muted text-xs font-bold uppercase mb-1">{{ g.label }}</div>
+            <button v-for="d in g.items" :key="d.id" @click="navigate(d.id)"
+              class="block w-full text-left px-2 py-1 text-sm"
+              :class="currentId === d.id ? 'text-link font-semibold' : 'text-muted'">{{ d.title }}</button>
+          </div>
         </div>
       </div>
 
