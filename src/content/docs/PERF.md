@@ -1,0 +1,463 @@
+# 性能整改记录（对应《性能与 JIT 优化探索》）
+
+本文档记录该优化提案中**已落地**的部分、实测收益、未落地部分的判断依据，以及
+可复现的基准方法。所有数字都是本机实测（best-of-3，毫秒），基准源码在 `bench/`。
+
+## 1. 基准与复现
+
+```bash
+make -j                                   # 构建 build/native/xen
+bench/run.sh                              # 6 个基准，各跑 3 次取最小墙钟
+bench/run.sh --no-jit                     # 只看解释器路径
+LAX_SAMPLE=1 ./build/native/xen run bench/attr.x          # 1ms PC 采样
+LAX_JIT_STATS=1 ./build/native/xen run --jit-threshold 1 bench/call.x
+```
+
+同一台机器、同一时段背靠背跑的两轮（避免「早上 vs 晚上」的机器噪声），
+best-of-3 毫秒：
+
+| 基准     | 测什么                   | 解释器前 → 后    | JIT 前 → 后     | 提速    |
+| ------ | --------------------- | ------------ | ------------- | ----- |
+| arith  | 纯整数 `while` 运算        | 351 → 364    | 42 → 42       | —     |
+| attr   | `p.x` / `p.y` 读写      | 317 → 317    | **142 → 51**  | 2.8×  |
+| call   | `s = add(s, i)`       | 314 → 274    | **175 → 138** | 1.27× |
+| dict   | 500k 次 dict 写入 + 读取   | 523 → 252    | **453 → 175** | 2.6×  |
+| method | `l.append(i)`         | 316 → 306    | 193 → 184     | 1.05× |
+| str    | `str(i)` + `len`      | 108 → 105    | 56 → 56       | —     |
+
+「前」是本轮整改开始时的构建（已包含上一轮缺陷修复），「后」是本次提交。
+dict 的 JIT 数在 152–175ms 之间波动（50 万条目对内存布局/分配器状态敏感），
+attr 在 40–52ms 之间波动；表里取同批次的一次运行。arith（解释器 351→364 属 ±4%
+噪声）与 str 没有实质变化，说明这些改动只作用于它们该作用的路径。
+
+### 1.1 第二轮（三个杠杆落地之后，按残余热点再挖）
+
+第一轮把 attr / call / dict 的大头拿掉之后，热点已经换了位置：`dict` 变成
+「探测数组随机访存」、`method` 变成「方法名哈希 + std::function 拷贝」、`call`
+变成「每调用一次 resolve 抢一把锁」。第二轮对着新采样继续做（毫秒，测量方法
+见表下说明）：
+
+| 基准     | 测什么              | 前 → 后         | 提速    | 手段                                |
+| ------ | ---------------- | ------------- | ----- | --------------------------------- |
+| call   | `s = add(s, i)`  | **139 → 127** | 1.09× | 去掉每调用的 `isDisabled` 加锁；tl 缓存命中前移 |
+| method | `l.append(i)`    | **190 → 164** | 1.16× | 方法表按 uid 索引 + 线程本地单态缓存            |
+| dict   | 500k 写入 + 500k 读取 | **188 → 144** | 1.31× | 探测槽 16B → 8B；墓碑多于存活时同尺寸压实        |
+
+arith / attr / str 在这个精度上没有变化（attr 50–54ms 波动，改动不在其路径上）。
+这三个数用「基线二进制与新二进制交替跑 4 轮取中位」测得：`dict` / `method` 对
+内存布局与页状态很敏感，连续跑同一个二进制的波动能到 25%，交替跑才可比。
+
+### 1.2 第三轮（把提案里剩下的 C1 / C2 / D2 / E6 全部做完）
+
+前两轮之后 `call` 基准的采样还剩两块：`lax_jit_load_global`（全局读走助手）与
+`decref`/`incref`（引用计数走助手）。这一轮把它们连同 C1 / C2 / D2 / E6 一起落地，
+测量方法同 §1.1（基线二进制与新二进制交替跑 5~6 轮，毫秒）：
+
+| 基准     | 测什么              | 解释器 前 → 后   | JIT 前 → 后      | 手段                                     |
+| ------ | ---------------- | ----------- | -------------- | -------------------------------------- |
+| call   | `s = add(s, i)`  | 274 → 270   | **126 → 113**  | C1 全局表分页稠密数组 + C2 JIT 全局 IC + E6 refcount 内联 |
+| str    | `str(i)` + `len` | **105 → 96** | **56 → 52**    | 同上（`str` / `len` 每次都要读全局内建）               |
+| dict   | 500k 写入 + 读取     | **181 → 168** | 80 → 80        | D2 字面量 reserve（构造点已知容量）                 |
+
+arith / attr / method 在这个精度上没有变化（改动不在其路径上）。
+
+## 2. 已落地
+
+### 2.1 属性访问：JIT 内联隐藏类单态 IC（提案 B1，收益最大）
+
+现状问题：`LOAD_ATTR` / `STORE_ATTR` 全走 `auxCall → lax_jit_*_attr → VM::opLoadAttr
+→ loadAttr`。采样显示 `attr` 基准里 **55%** 的时间在「助手 → 解释器指令 → 属性查找」
+这条链上，JIT 只占 41%。
+
+实现（`jit.h` 的 `JitAttrIC`、`jit.cpp` 的 `lax_jit_*_attr_ic`、`jit_sljit.cpp` 的
+`loadAttrIC/storeAttrIC`）：
+
+- 编译期为函数的每条属性指令分配一份 `JitAttrIC{shape, slot, nameIdx}`，
+  地址以立即数编进机器码（块由 `JitEngine` 持有，随代码释放）。
+- 生成码内联判定：`tag==OBJ` ∧ `*(u8*)(obj+type)==Instance` ∧ `obj->shape == ic->shape`
+  ∧ `ic->slot*16 < slots 字节长度` → 直接从 `slots[slot]` 取值/写值。
+  命中路径只有「两次比较 + 一次数组下标 + 一次 incref/decref 调用」。
+- 任一条不满足 → 跳通用助手 `lax_jit_*_attr_ic`，它在命中实例槽时**回填 IC**，
+  于是同一处属性访问从第二次起走机器码。
+- 所有权：LOAD 先写槽再 `lax_jit_incref`（中间无分配/回调，不存在悬空窗口）；
+  STORE 先读旧值 → 搬入字段槽 → 清空栈槽 → 释放旧值，顺序与解释器一致。
+
+Shape 一经创建不可变且进程内永不释放，因此「Shape 指针相同 ⇒ 槽号相同」是硬保证。
+32 位目标没有这条快路径（载荷要走浮点寄存器中转，收益抵不上复杂度）。
+
+`attr` 基准 142ms → **51ms**（提案估算 40–60ms，实测落在区间内；重复运行在 40–52ms
+间波动）。
+
+### 2.2 字典 / 集合：索引去 `vector` 化（提案 D1）
+
+原实现 `std::unordered_map<uint64_t, std::vector<size_t>>`：每个哈希桶一个
+`std::vector`，零冲突时也要为桶单独堆分配，rehash 时逐个析构/搬运。
+500k 元素 dict = 500k 次桶分配，采样里 22% 时间耗在 `_M_rehash / clear / 桶分配`。
+
+改为 `HashIndex`（`obj.h`）：单块连续数组 + 线性探测 + 墓碑删除，同哈希不同 key
+的条目各占一个槽（探测序列天然把它们串起来）。`dict` 基准 453ms → **175ms**，
+解释器路径 523ms → 252ms。
+
+### 2.3 函数调用：父帧栈切片直接绑定（提案 A1/A2/A4）
+
+采样显示调用开销分散在 `callFunction` / `bindArgs` / `CallArgs` 增长 /
+`locals.resize` / `derefs` 拷贝上，没有单一热点。改动：
+
+- 新增 `VM::callFast(fn, argv, npos)`：实参是父帧值栈上的连续切片，直接绑定进
+  新帧 `locals`，**完全跳过 `CallArgs`**。只覆盖「普通用户函数 + 纯位置参数」，
+  其余形态（内建函数、`*args`/`**kwargs`、生成器、泛型约束、缺参数需要报错文案）
+  回退通用路径，语义只有一份实现。
+- `callFunction` 里的 JIT 分派 / 调用栈维护抽成 `VM::execFrame`，两条路径共用。
+- 通用路径补 `args.pos.reserve(npos+1)`（方法调用还要插 self，不预留必然重新分配）。
+- `frame.derefs = fn->cells` 在 `fn->cells` 为空（绝大多数函数）时整体跳过。
+- `n_cells == 0` 时不再走 cell 分配与 `syncCellParams` 循环。
+
+`call` 基准 175ms → **138ms**（解释器 314 → 274）。
+
+### 2.4 select：事件驱动等待替代 1ms 轮询（提案外，缺陷清单遗留项）
+
+原实现「全部 case 未就绪 → `sleep(1ms)` → 重试」：等待期间空转 CPU，且有最高
+1ms 的响应延迟。
+
+现在：循环体开头先采样进程级「通道代数」（`__chan_seq()`），尝试完所有 case 仍
+无就绪时 `__chan_wait(snap)` 阻塞到代数变化；任何通道的收发/关闭都会推进代数并
+唤醒等待者（`ChanObj::send/recv/trySend/tryRecv/close` 全部 `chanBumpSeq()`）。
+采样在尝试**之前**，因此不存在「变化发生在尝试之后、等待之前」的丢失唤醒；
+另有 200ms 兜底超时，仅用于「某条路径漏了通知」时退回轮询语义。
+
+顺带修正了无缓冲通道的握手语义：改为「在途槽容量 1、发送方等对端取走才返回」，
+发送方仍然同步，而接收方（含 select 的非阻塞尝试）只需看槽里有没有值。
+原语义要求"先有接收者在等待"，select 只做非阻塞尝试、不会登记为等待者，于是
+`select` + 阻塞发送方会双双挂死。
+
+实测：等待 0.3s 的 select，进程 CPU 占用从 ~30%（1ms 轮询）降到 0%。
+
+### 2.5 推导式变量作用域（缺陷清单遗留项）
+
+`[x for x in ...]` 的循环变量此前泄漏到外层作用域。现在每个 target 名字在**当前
+函数**里另分配一个匿名 slot，并把「名字 → 变量信息」表临时指向它，推导式结束
+（含嵌套）后还原。不重建 `Scope`：cellvars/freevars 在 resolve 阶段已定稿。
+已知局限（已在代码注释标注）：外层同名变量已被 cell 化时，推导式体内的嵌套函数
+仍捕获外层 cell —— 该捕获关系在 resolve 阶段就已确定。
+
+### 2.6 其他已落地项
+
+| 提案 | 内容 |
+| --- | --- |
+| B3 | 类层次成员查找去掉 `std::function` 递归（每次未命中都会构造一个 ≥32B 的 `std::function`），改为普通递归函数；实例快路径提到 `loadAttr` 最前面，命中时只碰「类型比较 + IC 槽查找 + 数组下标」 |
+| C1' | 模块全局表的键早就是编译期算好的 uid（无字符串哈希）；本轮未改成稠密数组，见 §4 |
+| E2/E3 | `hasLoop` 计入 `OP_FOR_ITER` 回边；`CALL_EXPAND` 不再进 JIT 白名单（此前放行但无 `translate` 分支，每次翻译失败并**永久 disabled**） |
+| E4 | `JitTlCache` 带代际号，`~JitEngine` 自增使所有线程的命中缓存整体失效 |
+| E5 | 只为「可能抛错」的指令写 `frame->ip`；属性 IC 快路径不写（助手带 ipOff） |
+| F1–F3 | 分配器区域耗尽标志（避免每次分配抢锁）、`classOf(0)` 归入最小类、释放时类号越界校验 |
+| 并发门禁 | `TaskState::done` 改 `std::atomic<bool>`：`t.done()` 是无锁窥视、任务线程在另一把锁内置位，普通 `bool` 构成数据竞争（TSAN 报 `vm.cpp:1224` 写 / `1194` 读）。同时 `make test-san` / `test-asan` 补上失败判定——此前只 grep 打印、不看退出状态，断言中途失败也只是"少打印一行 PASSED"，门禁形同虚设 |
+
+### 2.7 字典索引：探测槽 16B → 8B（第一轮 D1 的延续）
+
+第一轮把桶去 `vector` 化之后，`dict` 的采样变成了「50% 在 `DictObj::get`、
+17% 在 `set`，JIT 代码只占 11%」——算法已经不是瓶颈，剩下全是对探测数组的
+**随机访存**：500k 条目的表是 2^20 个槽，`{uint64 hash, size_t idx}` 每槽 16 字节
+就是 16MB，远超 LLC。
+
+改成 `{uint32 fp, uint32 idx}`（8 字节）后表只有 8MB：
+
+- 探测起点、快速排除都用 32 位指纹（`fpOf(h) = (uint32)(h ^ h>>32)`）。指纹
+  碰撞只是让两个 key 共用探测序列，仍由 `equalValue` 区分，正确性不受影响。
+- 空槽/墓碑用 `idx` 的哨兵值（`0xFFFFFFFF` / `0xFFFFFFFE`）标记，不再占 hash 字段。
+- 顺手补上第一轮注释里承诺但没做的「墓碑压实」：`insert` 发现墓碑多于存活条目
+  时同尺寸重排，而不是无脑扩容——大量 `del` 之后又插入时不会把表撑大。
+
+`dict` 188ms → **144ms**。回归用例覆盖了「建 800 条、删掉四分之三再全部补回」
+（压实路径）、int/str/tuple 混合键（指纹碰撞）与 set 的删除重插。
+
+### 2.8 内建方法表：按 uid 查找 + 线程本地单态缓存
+
+`method` 基准（2M 次 `l.append(i)`）的采样里，`unordered_map<std::string,
+NativeMethod>::find` 占 5.2%：每次方法调用都要给 `"append"` 算一遍字符串哈希、
+再比一次字符串。而 `loadAttr` 的调用方手里**早就有名字的 uid**（编译期算好的）。
+
+- `methodByUid(ObjType, uint32)`：首次调用时把所有内建方法表（20 张）摊平成
+  一张 `(type<<32)|uid → const NativeMethod*` 的索引，之后一次 64 位整数哈希。
+- 再加一层 8 项的**线程本地直接映射缓存**（`idx = uid & 7`）：热循环里同一条
+  属性指令反复查同一个方法，命中路径变成「一次 TLS 访问 + 一次比较」，采样里
+  这个函数从 5.3% 降到 1% 以下。
+- 值取指针后不再拷贝 `std::function`，`stubFor` 的缓存键仍是表内节点地址
+  （与原来 `&it->second` 完全一致），单例派发行为不变。
+
+`method` 190ms → **164ms**。
+
+### 2.9 JIT resolve：去掉每调用的锁
+
+`execFrame` 每次调用都先 `jit->isDisabled(&irf)` 再 `resolve` —— 前者是一把
+`std::mutex`（采样 2.3% + 3.2% 的 `pthread_mutex_lock/unlock`）。但 `resolve`
+自己的 `thread_local` 缓存里**已经**有「已判定不可 JIT」的负结果，这次加锁纯属
+多余：删掉 `isDisabled` 前置判断，热路径全程无锁。
+
+同时把 tl 缓存从「线性扫描 16 条」改成「命中项前移 + 首项优先比较」：热循环里
+反复解析的是同几个函数，稳定命中第一条，省掉平均 8 次指针比较
+（`resolve` 3.1% → 0.8%）。
+
+`call` 139ms → **127ms**。
+
+### 2.10 模块全局表：`unordered_map` → 按 uid 分页的稠密数组（提案 C1）
+
+`ModuleObj::attrs` 原来是 `unordered_map<uint32_t, Value>`。全局名在编译期就
+算好了 uid（`internUid`），所以字符串哈希早就没了，剩下的开销是**节点跳转**：
+一次 `find` 要先取桶数组、再取节点、再比 key，三次依赖内存访问，而全局读
+（`OP_LOAD_GLOBAL`）在模块级代码里几乎每几条指令就有一次。
+
+改成 `GlobalTable`（`obj.h`）：`pages[uid >> 6]` 指向一个 `GlobalPage{ Value v[64];
+uint64_t present; }`。取值是「一次下标 + 一次位测试 + 一次取值」，没有指针追逐：
+
+- **存在性用位图而不是 tag 判断**：全局值本身可以是 `None`，不能用 `Value` 的
+  tag 区分「未定义」与「已定义为 None」。
+- uid 在进程内唯一但**稀疏**（内建模块与用户模块共用一张名字表），所以按 uid
+  分页而不是直接开一个大数组 —— 只为真正用到的 uid 段分配页。
+- `keys` 保留插入序，供 `vars()` / `dir()` 遍历，语义与原 `unordered_map` 的
+  遍历一致（原来也不保证顺序，现在反而稳定了）。
+- 并发语义不变：单线程（`g_sharedRefs` 未置位）不加锁，多线程下仍在
+  `ModuleObj::mu` 内完成「拷贝 + incref」。
+
+顺带把 `VM::builtins` 也换成同一套 `GlobalTable`：`findBuiltin` 原来要
+`unordered_map<std::string, Value>::find`，每次未命中模块全局就要算一遍字符串
+哈希；现在 `findBuiltinUid(uid)` 直接整数下标。
+
+### 2.11 JIT 内联全局单态 IC（提案 C2）
+
+与 §2.1 的属性 IC 同一套机制，编译期为每条 `OP_LOAD_GLOBAL` 分配一个
+`JitGlobalIC{module, page, slot, pageIdx, mask, nameIdx}`，地址作立即数编进机器码。
+命中条件全部在生成码里判定，任一条不满足就跳 `missL` 走通用助手：
+
+```
+frame->module == ic->module          // 单态模块
+∧ !g_sharedRefs                      // 多线程下页表会被并发扩容，不走快路径
+∧ pageIdx*8 < pages 的字节长度        // 页表可能还没长到这一段
+∧ pages[pageIdx] == ic->page         // 页没有被换掉
+∧ (page->present & ic->mask) != 0    // 这个名字没有被 del
+```
+
+命中后把 `page->v[off]` 搬到新栈顶槽并补一次内联 incref。慢路径助手
+`lax_jit_load_global_ic` 在单线程下回填 IC（多线程不回填，避免无锁读页表）。
+
+`STORE_GLOBAL` 没有做 IC：写全局在热循环里远少于读，而写路径要处理「旧值释放 +
+新值搬入 + 页可能刚被分配」三件事，内联后代码体积明显变大，收益抵不上。
+
+### 2.12 引用计数内联（提案 E6）
+
+`lax_jit_incref` / `lax_jit_release` 原来每次都是一次 C 函数调用。JIT 生成的
+代码里这两个调用非常密集（每次属性读写、每次调用返回都要各来一次）。
+
+现在生成码直接内联「读 `g_sharedRefs` → 非原子 inc/dec 或跳助手」：
+
+- `g_sharedRefs` 是**运行期**切换的（第一次 `go` 之前为 false），所以每处都读一次
+  这个字节（一次 `MOV_U8`，命中时预测良好），而不是在编译期二选一。
+- 切换只会从 false 变 true，且置位发生在线程创建之前 —— 因此**已经编译好的代码
+  在切换后同样会走原子路径**，不需要让旧代码失效。
+- `dec` 减到 0 时跳 `lax_jit_destroy` 只做析构（计数已经减过了，不能再减一次）。
+- 调用点传入的 `SLJIT_R0` 约定不变，内部只用 R0/R1，不破坏 T0..T6 里的活值。
+
+### 2.13 字典 / 集合字面量预增长（提案 D2）
+
+`OP_BUILD_DICT` / `OP_BUILD_SET` 的元素个数在编译期已知，直接
+`index.reserve(n)` + `entries.reserve(n)`；`DictObj::remove` 之后重建索引时同样
+先 reserve。`HashIndex::clear()` 也改成「只重置槽、不释放数组」—— 调用点
+（删除后重建）马上就要重新填满，释放掉反而要再分配一次。
+
+### 2.14 异常传播：`throw` → 跨帧状态位 + 显式回退
+
+§6.2 里点名的「独立的一轮改造」，本轮做完了。
+
+**问题**：`raise` 一律走 C++ 异常（`throw RaisedException`）。一次 throw 的代价是
+`__cxa_allocate_exception` + 两阶段栈展开（`__gxx_personality_v0` /
+`_Unwind_Find_FDE`），10 万次 `raise`+`except` 要 224ms（CPython 21ms）。而且它
+**与 JIT 无关** —— JIT 224ms / 解释器 228ms，采样里开销全在展开上。
+
+**做法**：本帧没有可用 handler 时**不抛**，而是把异常对象写进 thread_local 的
+待传播槽 `VM::pendingExc`，并返回哨兵值 `excMark()`（tag `0xDEAE`，与
+`yieldMark()` 的 `0xDEAD` 同一手法）。上一层看到哨兵就接着在自己的异常表里找
+handler，找不到继续向上。
+
+- `execute` 里新增两个 lambda：`propagateExc`（记回溯、弹本帧 `callStack`、最外层
+  转 `UncaughtException`、否则写槽返回哨兵）与 `adoptPending`（取槽 → 本帧
+  `dispatchException` → 接不住再 `propagateExc`）。
+- `OP_RAISE` / `OP_RERAISE` 改为「先本帧 `dispatchException`，接不住才
+  `propagateExc`」；`catch (RaisedException&)` 同样改成 `return propagateExc(...)`。
+- 传播点补齐：`OP_CALL` 的 `callFast` 快路径与 `callValueImpl` 通用路径、
+  `OP_MAKE_CLASS` 的类体、`execFrame` 的 JIT 出口（`jitHasRaised()` → 写槽返回
+  哨兵，不再 `throw`）、`generatorNext` / `loadModule` / `doExec` / `run` 的
+  `execute(frame)` 返回值。
+- **C++ 助手边界保持原语义**：`callValue` 拆成不抛的 `callValueImpl` + 会抛的
+  包装（看到哨兵就 `throw RaisedException(takePendingExc())`）。于是
+  `loadAttr` / `binaryOpValues` / 原生函数 / 迭代器 / `builtins.cpp` /
+  `obj.cpp` / `stdlib.cpp` 里那几十处既有调用点**一行都不用改**，语义完全不变。
+  只有「解释器帧 → 解释器帧」这条最热的路径不再有栈展开。
+- JIT 侧：`lax_jit_call` 的 `callFast` 结果加哨兵检查，命中就调新增的
+  `jitAdoptPending()`（取槽 → 写 `g_jitRaised` / `g_jitError` → 返回 -1），与助手
+  捕获 C++ 异常的出口完全一致。
+
+**实测**（`bench/exc.x`，10 万次 `raise`+`except`）：224ms → **24ms**，约 9.3×；
+单次 2240ns → 240ns。JIT 与解释器仍然相同（都是 24ms）—— 这条路径本来就不经过
+JIT，现在也不经过 C++ 栈展开。与 CPython 的比值从 0.09× 变成 **0.79×**。
+
+**验证**：跨 3 帧传播、逐层 handler、`reraise`、生成器内 raise（抛过异常的生成器
+按 Python 语义作废）、类体内 raise、`__init__` / `__call__` 内 raise、`finally`
+嵌套、`except` 类型不匹配继续向上、goroutine 内 raise 后 `join()` 重抛、模块导入、
+未捕获异常的多层回溯 —— 默认 / `--jit-threshold 1` / `--no-jit` 三种模式输出逐字节
+相同；`make test` / `make test-asan` / `make test-san` 全绿。
+
+**残留开销**：现在 240ns/次 里主要是 `makeException` 构造异常对象 +
+`exceptionToString` 拼文本 + `dispatchException` 线性扫异常表，与 CPython 的
+190ns 同一量级。要再往下就得让异常对象惰性格式化（`text` 只在真要打印时才拼），
+属于另一条线。
+
+## 3. 验证
+
+- `make test`：ALL TESTS PASSED，含 20 个用例的**三模式一致性**（`--jit-threshold 1`
+  / 默认 / `--no-jit` 逐字节相同）。
+- `tests/fixes.x` 新增回归：推导式作用域（模块级/函数级/嵌套）、select 与无缓冲
+  通道握手、select 的 default 分支、属性 IC 的形状变化/删字段/同类不同序/
+  类属性回落/`__class__`/`__dict__`；第二轮补上字典索引的墓碑压实（删一半再补回）、
+  int/str/tuple 混合键（指纹碰撞不能串键）与 set 的删除重插；第三轮补上全局表的
+  `del` 后重建（位图清除 → 重新赋值）、跨模块同名全局不串（IC 的模块判定）、
+  全局 IC 在 `g_sharedRefs` 置位后退回慢路径。
+- `tests/regression.x` 的 `assert not t.done()` 原本依赖调度：任务函数是纯计算，
+  TSAN 构建下子线程常在 `go` 返回前就跑完，断言必失败（与本次改动无关，改动前的
+  基线同样失败）。改为任务函数先 `time.sleep(0.05)`，断言强度不变。
+- `make test-asan`（ASAN+UBSan）、`make test-san`（TSAN）：`regression.x` /
+  `concurrency_api.x` / `fixes.x` 三份用例零 UAF / 越界 / UB / 数据竞争，两个门禁
+  现在都会在「缺 PASSED 标记」或「出现 sanitizer 警告」时直接失败。
+  LSan 残留 30767 / 16898 / 89151 字节，JIT 与 `--no-jit` 逐字节相同。这些都是
+  进程退出时的全局常量池与编译期作用域残留，不在门禁内。相对第二轮的
+  26647 / 15602 / 75663 涨了约 4KB / 1KB / 13KB，来源是 `GlobalTable` 的页
+  （每页 `64 × 16B + 8B`）与 `keys` 数组 —— 模块对象本身在退出时不释放，它的
+  全局表自然也跟着残留，属于同一类「故意不释放」。用 ASAN 的泄漏栈核对过：
+  残留项里 `GlobalTable::set` 只有 1 处（页指针数组扩容），没有「分配了页但
+  模块已析构」这种真泄漏。
+
+## 4. 未落地项与判断
+
+| 提案 | 状态 | 理由 |
+| --- | --- | --- |
+| A3 resolve 结果挂到 FuncObj | 部分 | 实际做的是「tl 缓存无锁命中 + 首项优先」，`resolve` 已从 3.1% 降到 0.8%。再往 `FuncObj` 上挂一份缓存，要多一次原子读 + 两处失效同步（引擎析构、动态编译），换不到 1%，不值得 |
+| G1 计算 goto | **实测后回退** | 见下方 §4.1 |
+| method 基准 | 部分 | 方法查表这条线已在 §2.8 做掉（190→164ms）。剩下的 2M 次 `append` 里有 6% 是 `vector` 扩容搬移、7% 是 JIT→`callFast`→内建派发的固定开销，与调用/属性两条主线不重叠 |
+
+### 4.1 G1（计算 goto）：做了，实测更慢，已回退
+
+提案把 G1 列为「需实测才有结论」的实验项，这一轮真的做了：
+
+- 先确认前提：`objdump` 反汇编 `VM::execute` 可见编译器**已经**为
+  `switch (op)` 生成了跳转表（`cmp $0x57,%bl; ja default; movslq (%rdi,%rdx,4);
+  notrack jmp *%rdx`），88 个 opcode 全部有 case、取值连续。
+- 用脚本把主 `switch` 精确改写成计算 goto：88 个 case 标签 + 256 项派发表
+  （`static const void* const dispatchTable[256]`，未知 opcode 落到 `L_DEFAULT`），
+  64 处属于主 switch 的 `break` 换成 `LAX_DISPATCH()`，5 处属于内层
+  `switch (c.type)` 的 `break` 保留 —— 归属用 token 级块栈扫描判定，不靠缩进猜。
+- 功能验证：`fixes.x` / `regression.x` / `concurrency_api.x` 全绿。
+
+实测（解释器路径，基线与新版交替跑 4 轮，毫秒）：
+
+| 基准     | switch 派发 | 计算 goto | 变化    |
+| ------ | --------- | ------- | ----- |
+| arith  | 357       | 370     | −3.6% |
+| attr   | 317       | 332     | −4.7% |
+| method | 285       | 315     | −10%  |
+| str    | 96        | 105     | −9%   |
+| dict   | 231       | 227     | ±2%   |
+
+**结论：回退。** 原因大概是 `execute` 的每个 handler 体量都不小（要访问
+`frame`/`stack`/常量的多个字段），跳转表版本让编译器把「取指 + 派发」放在一处，
+所有 handler 共享同一段代码，I-cache 与分支预测都更友好；计算 goto 把派发复制
+到 64 个位置后，指令 footprint 变大，反而更慢。这类改造在「handler 很短」的
+解释器上才稳定占优。
+
+代码已回退到 switch 版本，本节只保留数据。
+
+## 5. 基准源码
+
+`bench/arith.x`、`attr.x`、`call.x`、`dict.x`、`method.x`、`str.x`，驱动脚本
+`bench/run.sh`。
+
+## 6. 与 CPython 的对照
+
+`bench/compare_py.sh` 把同一份 `.x` 源码同时喂给 xen（JIT / 解释器）和 CPython，
+三方**交替**运行（默认 5 轮，可 `ROUNDS=9`），取最小墙钟，并分别扣除各自
+的启动开销（xen 约 2ms，CPython 约 9ms）。基准文件本身就是合法 Python，
+两边输出逐字节相同（已逐个核对），所以比的是纯粹的执行速度。
+
+环境：AMD EPYC 9K65，g++ 13.3.0 -O2，x-lang 1.0.0，CPython 3.11.1
+（该版本已带自适应特化解释器），无 PyPy 可比。
+
+净耗时（毫秒，已扣启动），`py/jit` > 1 表示 xen 更快：
+
+| 基准      | 测什么                        | xen JIT | xen 解释器 | CPython | py/jit | py/nojit |
+| ------- | ------------------------- | ------: | -----: | ------: | -----: | -------: |
+| arith   | 300 万次 `while` 整数运算       |  **39** |    347 |     168 |  4.31× |    0.48× |
+| attr    | 200 万次 `p.x` / `p.y` 读写   |  **45** |    315 |     176 |  3.91× |    0.56× |
+| str     | 50 万次 `str(i)` + `len`     |  **50** |     91 |      67 |  1.34× |    0.74× |
+| call    | 200 万次 `s = add(s, i)`     |     109 |    266 |     118 |  1.08× |    0.44× |
+| strcat  | 20 万次 `str(i) + "-x"` 入列表  |      37 |     56 |      36 |  0.97× |    0.64× |
+| dict    | 50 万次写入 + 50 万次读取          |      80 |    199 |      74 |  0.93× |    0.37× |
+| closure | 20 万次闭包调用（`nonlocal` 写）   |      14 |     26 |      11 |  0.79× |    0.42× |
+| exc     | 10 万次 `raise` + `except`   |      24 |     24 |      19 |  0.79× |    0.79× |
+| method  | 200 万次 `l.append(i)`       |     148 |    278 |      98 |  0.66× |    0.35× |
+| fib     | `fib(27)`，63.6 万次调用        |      35 |     73 |      19 |  0.54× |    0.26× |
+| foriter | 100 万次推导式 + `for` 遍历       |      95 |    165 |      48 |  0.51× |    0.29× |
+
+- **几何平均：xen JIT 相当于 CPython 的 1.09×**（11 项），解释器路径 0.46×。
+  JIT 相对自己的解释器是 2.72×。
+- 总耗时（11 项相加）：xen JIT 676ms，CPython 834ms，xen 解释器 1840ms。
+
+### 6.1 单操作耗时（纳秒/次）
+
+| 基准      | 循环次数    | xen JIT | xen 解释器 | CPython |
+| ------- | ------- | ------: | -----: | ------: |
+| arith   | 300 万   |    13.0 |  115.7 |    56.0 |
+| attr    | 200 万   |    22.5 |  157.5 |    88.0 |
+| call    | 200 万   |    54.5 |  133.0 |    59.0 |
+| fib     | 63.6 万  |    55.0 |  114.8 |    29.9 |
+| method  | 200 万   |    74.0 |  139.0 |    49.0 |
+| closure | 20 万    |    70.0 |  130.0 |    55.0 |
+| dict    | 100 万   |    80.0 |  199.0 |    74.0 |
+| foriter | 100 万   |    95.0 |  165.0 |    48.0 |
+| str     | 50 万    |   100.0 |  182.0 |   134.0 |
+| strcat  | 20 万    |   185.0 |  280.0 |   180.0 |
+| exc     | 10 万    |   240.0 |  240.0 |   190.0 |
+
+### 6.2 读法
+
+**xen 赢在「JIT 内联掉的纯语言级操作」**：arith（4.31×）与 attr（3.91×）的循环体
+完全落在 JIT 生成的机器码里 —— 整数运算不装箱、属性读写走内联单态 IC，
+CPython 3.11 的特化解释器仍要每轮过一次字节码派发与对象装箱。str（1.34×）赢在
+全局内建读也被内联成 IC。
+
+**xen 输在「每轮必须回到 C++ 运行时」**：
+
+- `method`（0.66×）：采样里 45% 在 JIT 代码，12.8% 在 `lax_jit_call`，
+  8.1% + 7.4% 在 `vector::insert` / `_M_realloc_insert`（200 万次 append 的
+  扩容搬移）。CPython 的 `list.append` 是一步到位的 C 函数。
+- `foriter`（0.51×）：`iterNext` 12.6% + `lax_jit_for_iter` 3.2% + `opForIter` 2.1%，
+  迭代器协议每步都要跨回运行时。
+- `fib`（0.54×）：单次调用 55ns vs 30ns。CPython 3.11 的调用是「栈帧内联 +
+  一次 C 递归」，xen 的 `callFast` 还要维护 `callStack`（采样里
+  `__tls_get_addr` / `callStack` 合计约 6%）。
+- `closure`（0.79×）：同上，cell 读写也要跨运行时。
+- `dict`（0.93×）：两边接近，但 xen 在 79–174ms 之间波动（50 万条目对页状态与
+  分配器敏感），CPython 稳定在 71–73ms。
+
+**`exc` 已经从 0.09× 追到 0.79×**（详见 §2.14）：`raise` 不再走 C++ 栈展开，改成
+「thread_local 待传播槽 + `excMark()` 哨兵 + 显式回退」，224ms → 24ms。
+JIT 与解释器仍然是同一个数 —— 这条路径本来就不经过 JIT，现在也不经过 C++ 展开。
+剩下的 240ns/次 主要是构造异常对象 + `exceptionToString` 拼文本 +
+`dispatchException` 扫异常表，与 CPython 的 190ns 已在同一量级。
+
+### 6.3 复现
+
+```bash
+bench/compare_py.sh                        # 11 项，三方交替 5 轮
+ROUNDS=9 bench/compare_py.sh               # 更多轮次
+PY=/path/to/python3.12 bench/compare_py.sh # 换 Python 版本
+```
+
+新增基准：`bench/fib.x`、`foriter.x`、`strcat.x`、`closure.x`、`exc.x`
+（前 6 项沿用 §1 的 `arith`/`attr`/`call`/`dict`/`method`/`str`）。

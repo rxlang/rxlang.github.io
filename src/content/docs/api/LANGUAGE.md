@@ -1,0 +1,659 @@
+# 语言参考
+
+本文档描述 x-lang 程序的语法与语义。仅描述语言层面，不含实现细节。
+
+## 1. 词法
+
+### 1.1 注释与缩进
+
+```python
+# 单行注释，直到行尾
+
+if True:
+    print("缩进用一个 tab 或若干空格表示")
+    if True:
+        print("同一代码块内的缩进必须一致")
+```
+
+块由缩进划分，进入块产生 `INDENT`，离开块产生 `DEDENT`。
+
+### 1.2 标识符与关键字
+
+标识符由字母、下划线开头，可包含数字与下划线。
+
+关键字：
+
+```text
+import from def class interface enum
+if elif else for while in is not and or
+pass break continue return yield lambda match case
+global nonlocal assert True False None Object as
+async await go defer select chan implements
+satisfies instanceof switch concept constexpr
+try except finally raise with del
+```
+
+### 1.3 数字
+
+```python
+42          # 十进制
+1_000       # 下划线分隔
+0xFF        # 十六进制
+0o17        # 八进制
+0b1010      # 二进制
+3.14        # 浮点
+.5          # 浮点
+1e10        # 科学计数
+```
+
+### 1.4 字符串
+
+```python
+a = "双引号"
+b = '单引号'
+c = """三引号
+多行字符串"""
+d = r"\d+"                      # 原始串，不转义
+e = f"Hello, {name}! {1+2}"     # 插值串，{} 内为表达式
+```
+
+支持常见转义：`\n`、`\t`、`\r`、`\\`、`\"`、`\'` 等。
+
+### 1.5 字面量容器
+
+```python
+lst = [1, 2, 3]
+tup = (1, 2)
+one = (1,)          # 单元素元组
+st = {1, 2, 3}
+d = {"a": 1, "b": 2}
+obj = Object { name: "test", nested: [1, 2] }
+```
+
+## 2. 数据类型
+
+| 类型 | 说明 | 示例 |
+|------|------|------|
+| `int` | 64 位有符号整数 | `42`、`-7` |
+| `float` | 双精度浮点 | `3.14` |
+| `bool` | 布尔 | `True`、`False` |
+| `NoneType` | 空值 | `None` |
+| `str` | 字符串 | `"abc"` |
+| `list` | 列表（可变） | `[1, 2]` |
+| `tuple` | 元组（不可变） | `(1, 2)` |
+| `set` | 集合 | `{1, 2}` |
+| `dict` | 字典（保序） | `{"a": 1}` |
+| `range` | 整数序列 | `range(5)`、`range(1, 10, 2)` |
+| `bytearray` | 字节数组（可变，元素 `0..255`） | `bytearray(8)`、`bytearray("hi")` |
+| `bytes` | 字节序列（不可变） | `bytes([65, 66])` |
+
+用 `type(x)` 获取类型名（返回 `"<class 'int'>"` 形式的字符串），`typeof(x)` 返回短名（`"int"`），`isinstance(x, T)` 判断类型。
+
+## 3. 运算符与优先级
+
+从高到低：
+
+| 优先级 | 运算符 |
+|--------|--------|
+| 后缀 | `a[i]`、`a[i:j]`、`a.attr`、`f(...)` |
+| 幂 | `**`（右结合） |
+| 一元 | `+x` `-x` `~x` `not x` |
+| 乘除 | `*` `/` `//` `%` |
+| 加减 | `+` `-` |
+| 移位 | `<<` `>>` |
+| 位与 | `&` |
+| 位异或 | `^` |
+| 位或 | `\|` |
+| 比较 | `==` `!=` `<` `<=` `>` `>=` `is` `is not` `in` `not in`（支持链式比较 `0 <= x < 10`，中间值只求值一次） |
+| 布尔与 | `and` |
+| 布尔或 | `or` |
+| 条件/λ | `x if cond else y`、`lambda ...: ...` |
+
+增强赋值：`+=`、`-=`、`*=`、`/=`、`//=`、`%=`、`**=`、`<<=`、`>>=`、`&=`、`^=`、`|=`。
+
+**切片**：`a[lower:upper:step]`，各部分可省略；`a[::-1]` 反转，`a[1:]` 取尾部。
+
+## 4. 语句
+
+### 4.1 赋值
+
+```python
+x = 1
+a, b = 1, 2              # 序列解包
+x: int = 42              # 带注解
+x += 1
+lst[0] = 9
+obj.field = "value"
+```
+
+### 4.2 条件与循环
+
+```python
+if x > 10:
+    print("big")
+elif x > 5:
+    print("medium")
+else:
+    print("small")
+
+for i in range(10):
+    if i == 3: continue
+    if i == 8: break
+    print(i)
+
+while n > 0:
+    n -= 1
+```
+
+**标签 break**：
+
+```python
+outer:
+    for i in range(10):
+        for j in range(10):
+            if i * j == 6:
+                break outer    # 跳出外层循环
+```
+
+### 4.3 模式匹配
+
+```python
+match value:
+    case 1:
+        print("one")
+    case [a, b]:
+        print(a, b)
+    case {"key": k}:
+        print(k)
+    case Point(x=0, y=y):
+        print(y)
+    case [1, 2] | [3, 4]:
+        print("or")
+    case other:
+        print(other)
+```
+
+支持值模式、单例模式、序列模式（同时匹配 list 与 tuple）、映射模式、类模式、`as` 绑定、`|` 或模式、通配符 `_`。
+
+**类模式**：`case Point(x=0, y=yy)` 按属性名匹配（先 `isinstance` 检查，再取属性比对）；
+`case Point(x, y)` 中的 `x` / `y` 同样是属性名，匹配成功后把属性值绑定到同名变量。
+字面量位置参数（`case Point(1, 2)`）暂不支持。
+
+**`as` 绑定**：`case [a, b] as pair:` 先按内部模式匹配，再把被匹配对象整体绑定到 `pair`。
+
+### 4.4 switch
+
+```python
+switch x:
+    case 1:
+        return "one"
+    case 2, 3:
+        return "two or three"
+    case "str":
+        return "string"
+    default:
+        return "other"
+```
+
+### 4.5 删除（del）
+
+```python
+del g                    # 删除全局变量，之后再访问 → NameError
+del obj.field            # 删除实例属性 / 模块属性 / 类属性或方法
+del d["k"]               # 删除字典键，键不存在 → KeyError
+del lst[0]               # 删除列表元素，越界 → IndexError
+del lst[1:3]             # 切片删除（支持步长 del lst[::2]）
+del a, b[0]              # 一次删多个目标，从左到右
+```
+
+规则：
+
+- 属性删除走 `delAttr`：实例属性、模块属性、类属性/方法都能删；删不到抛 `AttributeError`。
+- 下标删除走 `delIndex`：列表（下标/切片）、字典；自定义类型实现 `__delitem__(self, k)` 即可支持 `del obj[k]`。
+- 名字删除只作用于**全局绑定**（模块级变量）：删掉后再读该名字按 `NameError` 处理。
+  局部变量是栈槽，`del 局部变量` 编译期报错：`del 暂不支持删除局部变量 'x'`。
+- 内建 `delattr(obj, "name")` 与 `del obj.name` 完全等价。
+
+### 4.6 断言与作用域
+
+```python
+assert x >= 0, "x must be non-negative"   # 失败抛 AssertionError（可捕获）
+
+g = 0
+def f():
+    global g
+    g = 1
+
+def outer():
+    c = 0
+    def inner():
+        nonlocal c
+        c += 1
+    return inner
+```
+
+## 5. 函数
+
+### 5.1 定义与调用
+
+```python
+def greet(name: str = "world", n: int = 3) -> str:
+    """返回问候语"""
+    return f"Hello, {name}!" * n
+
+greet()
+greet("Alice")
+greet(name="Bob", n=2)
+```
+
+```python
+def f(*args, **kwargs):   # 可变位置/关键字参数
+    ...
+```
+
+- `*args` 收集多余位置参数，打包为**元组**（没有多余实参时是空元组）；
+- `**kwargs` 收集未被形参命中的关键字参数，装进**字典**；
+- 两者都只能出现在参数列表末尾，且不支持仅关键字参数（`def f(a, *, k=1)`）。
+
+### 5.2 lambda 与闭包
+
+```python
+f = lambda a, b=2: a + b
+
+def counter():
+    n = 0
+    def inc():
+        nonlocal n
+        n += 1
+        return n
+    return inc
+```
+
+### 5.3 生成器
+
+```python
+def gen():
+    yield 1
+    yield 2
+    yield 3
+
+for v in gen():
+    print(v)
+```
+
+### 5.4 装饰器
+
+```python
+@decorator
+@decorator2(arg=1)
+def f():
+    ...
+```
+
+装饰器在定义时应用于函数，参数形式与调用一致。
+
+### 5.5 推导式与生成器表达式
+
+```python
+squares = [x*x for x in range(5)]
+evens   = [x for x in range(10) if x % 2 == 0]
+uniq    = {x for x in [1, 1, 2]}
+mapping = {k: k*2 for k in [1, 2, 3]}
+```
+
+生成器表达式（惰性，不建中间容器）：
+
+```python
+total = sum(x * x for x in range(10))         # 裸生成器表达式作为唯一实参
+first = next(x for x in items if x > 0)       # 与 next 配合，按需计算
+lines = (ln.strip() for ln in text.split("\n"))   # 加括号形式，可反复迭代
+ok    = any(x > 3 for x in values)            # 短路：命中即停
+```
+
+规则：
+
+- `f(x for x in y)` 中生成器表达式必须是**唯一实参**；多个参数要加括号：`f((x for x in y), z)`。
+- 编译为一个零参生成器函数并立即调用，`for`/`if` 子句逐层展开，最内层 `yield` 元素：
+  因此 `any`/`all`/`next` 能真正短路，生成器也可以只被消费一部分。
+- 生成器表达式**自成作用域**，循环变量不泄漏到外层（列表/集合/字典推导式沿用既有行为：与外层共用作用域）。
+
+## 6. 面向对象
+
+### 6.1 类与继承
+
+```python
+class Animal:
+    species = "unknown"
+
+    def __init__(self, name: str, legs: int = 4):
+        self.name = name
+        self.legs = legs
+
+    def speak(self) -> str:
+        return f"{self.name} speaks"
+
+class Dog(Animal):
+    def speak(self):
+        return "woof"
+```
+
+#### super()
+
+`super()` 在子类方法里调用父类实现，编译期被改写为 `Base.method(self, ...)`，
+没有运行时开销：
+
+```python
+class Puppy(Dog):
+    def __init__(self, name, breed):
+        super().__init__(name)        # 父类构造
+        self.breed = breed
+    def speak(self):
+        return super().speak() + " (baby)"
+```
+
+| 形式 | 说明 |
+|------|------|
+| `super().method(...)` | 目标类 = 直接基类（`class C(Base)` 的第一个基类） |
+| `super(Base, self).method(...)` | 显式指定基类与实例，嵌套函数内使用此形式 |
+| `super().__init__(msg)` | 异常子类同样可用（基类异常类提供兼容的 `__init__`） |
+
+限制：只按**直接基类**查找（不做 C3 线性化）；多继承请显式写 `Base.method(self, ...)`；
+`super()` 只能直接写在方法体内。
+
+### 6.2 接口与实现检查
+
+```python
+interface Shape:
+    def area(self) -> float:
+        pass
+
+class Circle(Shape):
+    def area(self):
+        return 3.14
+```
+
+`class C(Interface):` 会在编译期检查接口方法是否齐全，缺失则报编译错误。
+
+### 6.3 枚举
+
+```python
+enum Color:
+    RED = 1
+    GREEN
+    BLUE = 3
+```
+
+### 6.4 运算符重载
+
+```python
+class Vec:
+    def __init__(self, x, y):
+        self.x, self.y = x, y
+    def __add__(self, other):
+        return Vec(self.x + other.x, self.y + other.y)
+    def __eq__(self, other):
+        return self.x == other.x and self.y == other.y
+```
+
+### 6.5 参数属性
+
+```python
+class PBox:
+    def __init__(self, private id: int, public name: str):
+        pass        # id、name 自动赋值为 self.id、self.name
+```
+
+## 7. 类型系统
+
+```python
+x: int = 42
+z: int | string = 1              # 联合类型
+
+def identity<T>(value: T) -> T:  # 泛型
+    return value
+
+s = 42 as string                 # 转换
+t = 42 satisfies int             # 运行时满足检查
+b = obj instanceof MyClass       # 类型判断
+u = typeof 42                    # 类型查询 → "int"
+n = value!                       # 非空断言
+
+type MyInt = int                 # 类型别名（编译期展开，不产生运行时名字）
+constexpr LIMIT = 10 * 10        # 编译期常量
+
+concept Numeric:
+    def check(x) -> bool:
+        pass
+def f<T: Numeric>(x: T) -> T:
+    return x
+```
+
+类型注解、泛型参数、接口列表作为元数据保留，可用于反射。`concept` 同时在运行时创建概念类型对象，`isinstance(x, C)` 会按概念声明的方法集做结构化检查。带约束的泛型函数 `def f<T: C>(x: T)` 在调用时校验实参：内置标量/容器类型宽松通过，自定义类型须具备概念要求的方法，否则抛 `TypeError`。`as`、`satisfies`、`instanceof`、`typeof`、`!` 在运行时求值。
+
+x-lang 是动态语言，类型系统的定位是**运行时约束检查**而非静态类型推导。
+
+## 8. 模块与导入
+
+```python
+import os
+import math as m
+from sys import argv
+from os import getcwd, listdir
+
+print(os.getcwd(), argv, m.sqrt(4))
+```
+
+- 内置模块（30 个）：`sys`、`os`、`math`、`json`、`time`、`random`、`re`、`argparse`、`ast`、`tokenize`、`hashlib`、`base64`、`binascii`、`uuid`、`urllib.parse`、`struct`、`csv`、`pathlib`、`collections`、`itertools`、`functools`、`statistics`、`heapq`、`bisect`、`string`、`textwrap`、`datetime`、`shutil`、`sql`、`registry`
+- 文件模块：`import mymodule` 会在当前目录（及编译搜索目录）查找 `mymodule.x`
+- 包模块：未命中内置与源码时，依次查「内嵌包 → 项目 `.x/module/` → 全局 `~/.x/module/`」
+- `from` 导入的名单可以用括号包裹并跨行书写（允许尾逗号与 `as` 别名）：
+
+```python
+from sandbox import (Game, WALL, DOOR,
+                     EXTRACT, ENTRY,)        # 尾逗号可有可无
+from sandbox import Game as G
+```
+
+目前不支持 `from m import *`（请显式列出名字）。
+
+### 8.1 包与 import 2：导出面与冲突检查
+
+包（`.xe` 安装或内嵌）的导出面由模块的 `src/export.x` 决定：**顶层绑定即导出**，
+支持函数、类、接口、boxing 类与常量。
+
+```python
+# 模块 demo 的 src/export.x
+VERSION = "1.0.0"          # 常量
+
+class Box(Integer):       # boxing（基类为 Integer/Double/Boolean/String）
+    pass
+
+interface Greeter:
+    def greet(name)
+
+def hello(name):          # 函数
+    return "hello " + name
+```
+
+```python
+# 使用方
+from demo import hello, VERSION, Box
+import demo as d          # 或整模块导入
+
+assert hello("x") == "hello x"
+assert VERSION == "1.0.0"
+assert isinstance(Box(7), Box)
+```
+
+命名冲突**在编译期直接报错**，不做静默覆盖：
+
+| 场景 | 结果 |
+|------|------|
+| `export.x` 内两个顶层绑定同名 | 编译错误「导出名冲突」 |
+| 作用域已有 `hello`，再 `from demo import hello` | 编译错误「导入名冲突」 |
+
+冲突检查的作用域规则与语言本身一致：函数/类/接口体开新作用域（形参先登记），
+`if`/`try`/`for`/`while`/`with`/`match` 子块与所在作用域同级。
+
+详见 [包机制](PACKAGES.md)。
+
+### 8.2 模块自省：__name__ / __file__
+
+```python
+print(__name__)      # 主脚本 "__main__"；被导入的模块为模块名（如 "sandbox"）
+print(__file__)      # 该模块自身的源码路径
+
+if __name__ == "__main__":
+    main()           # 只有被直接运行时才执行
+```
+
+| 场景 | `__name__` | `__file__` |
+|------|-----------|-----------|
+| `xen run agent.x`（主脚本） | `"__main__"` | `agent.x`（运行时的路径） |
+| `import sandbox` | `"sandbox"` | `sandbox.x` 的解析后路径 |
+| `import sys`（内置模块） | `"sys"` | 无（读它抛 `NameError`） |
+| `xen build` 打包后运行 | 仍是 `"__main__"` | 保留编译时的源路径 |
+
+- 两者都是普通的**模块级全局变量**，可在任意函数/类体内读取；也可以赋值覆盖（`__name__ = "x"`）。
+- 这是 `if __name__ == "__main__": main()` 能正常工作的基础：被导入时该条件为假，
+  直接运行时为真。
+- 打包后的可执行文件里 `__file__` 指向编译时记录的源码路径（不是可执行文件自身）。
+
+## 9. 并发
+
+```python
+async def compute(x):
+    return x * 2
+r = await compute(21)          # 驱动协程到完成
+
+def work(n):
+    print(n)
+
+t = go work(1)                 # 新线程执行，返回 Task 句柄
+t.join()                       # 等待完成（子线程异常在此重抛）
+t.done()                       # 查询是否完成
+
+# 共享可变状态用 Lock 保护
+class Counter:
+    def __init__(self):
+        self.n = 0
+        self.lock = Lock()
+    def bump(self):
+        self.lock.acquire()
+        self.n = self.n + 1
+        self.lock.release()
+
+ch = make(chan int, 4)         # 缓冲大小为 4 的通道
+ch <- 10                       # 发送
+v = <-ch                       # 接收
+ch.try_send(20)                # 非阻塞发送，成功返回 True
+val = ch.try_recv()             # 非阻塞接收：空通道返回 False
+
+def cleanup():
+    print("bye")
+
+def run():
+    defer cleanup()            # 返回前执行（LIFO）
+    return 1
+```
+
+`select` 语法见 [特性总览](../FEATURES.md)；通道方法见 [内建类型方法](TYPES.md)。
+
+## 10. 异常处理与回溯
+
+### 10.1 try / except / else / finally
+
+```python
+try:
+    v = int(text)
+except ValueError as e:          # 按类型捕获，e 为异常对象
+    print("不是整数:", e)
+except (TypeError, KeyError):    # 元组：任一命中即可
+    print("类型或键错误")
+except:                          # 裸 except：捕获全部
+    print("兜底")
+else:
+    print("仅在无异常时执行")     # 其内部异常不被本 try 捕获
+finally:
+    print("恒执行")               # 正常 / 异常 / return / break / continue 都会执行
+```
+
+| 规则 | 说明 |
+|------|------|
+| 匹配顺序 | 自上而下，只执行第一个命中的子句 |
+| 继承匹配 | `except Exception` 捕获所有；`except ArithmeticError` 可捕获 `ZeroDivisionError` |
+| 传播 | 没有匹配的 handler 时异常向外层帧传播，直至被捕获或抵达顶层 |
+| 清理 | `finally` 在 `return` / `break` / `continue` 离开 try 时也会执行 |
+| 作用域 | `as` 绑定的变量是语句所在的普通变量（不额外建立作用域） |
+
+### 10.2 raise
+
+```python
+raise ValueError("坏值")          # 抛出新异常
+raise                             # 裸 raise：重新抛出当前异常（仅限 except 内）
+raise MyError("自定义")           # 自定义异常类实例
+```
+
+内建异常类（均可直接 `except` / `raise`）：
+
+```
+Exception ├ ArithmeticError ├ ZeroDivisionError  └ OverflowError
+          ├ LookupError     ├ IndexError         └ KeyError
+          ├ TypeError  ValueError  NameError  AttributeError  AssertionError
+          ├ RuntimeError    ├ NotImplementedError └ RecursionError
+          └ OSError ├ IOError ├ ImportError ├ StopIteration
+                    ├ KeyboardInterrupt └ SystemExit
+```
+
+异常对象接口：`str(e)` → 消息、`repr(e)` → `ValueError('坏值')`、
+`e.type` / `e.message` / `e.args`、`type(e)` → 异常类、`isinstance(e, ValueError)`。
+
+内置的运行时错误（除零、越界、缺键、未定义名、类型错误、断言失败…）与 `raise`
+走同一条通路，因此同样可以捕获。
+
+### 10.3 未捕获异常与回溯
+
+未被捕获的异常会终止程序（退出码 1）并打印：
+
+```text
+未捕获的异常: NameError: 名 'foo' 未定义
+回溯 (最近调用在上):
+  File "app.x", line 10, in <module>
+```
+
+纯运行时错误（不属于任何 x-lang 异常的场景，例如内部错误）打印 `运行时错误: ...`。
+
+### 10.4 with 上下文管理器
+
+```python
+with open("data.txt") as f:          # 退出时自动关闭
+    text = f.read()
+
+with A() as a, B() as b:             # 多条目：嵌套进入、逆序退出
+    ...
+```
+
+`with` 按上下文管理器协议执行：
+
+1. 求值上下文表达式得到管理器对象；
+2. 调用 `__enter__()`，其返回值绑定给 `as` 目标（无 `as` 时丢弃）；
+3. 执行语句体；
+4. 无论正常结束、`return`、`break`、`continue` 还是异常，都调用 `__exit__(exc_type, exc, tb)`——
+   正常路径参数为 `(None, None, None)`，异常路径为异常类 / 异常对象 / `None`；
+5. `__exit__` 返回真值时**吞掉**异常（`with` 语句正常结束），否则异常继续向外传播；
+6. `__enter__` 抛异常时不会调用 `__exit__`。
+
+自定义上下文管理器只需实现这两个方法：
+
+```python
+class Timer:
+    def __enter__(self):
+        self.t0 = now()
+        return self
+    def __exit__(self, et, e, tb):
+        print("耗时", now() - self.t0)
+        return False        # 不要吞异常
+```
+
+内建 `open()` 返回的文件对象支持该协议（`__exit__` 关闭文件，不吞异常）；
+`Lock()` 等其它内建对象暂未实现协议，可用 `try/finally` 或手动 `acquire`/`release`。

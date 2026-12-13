@@ -1,0 +1,205 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================================
+   GitHub Primer 色彩系统 token
+   来源：primer/primitives functional color（权威色值）
+   主题开关：html[data-color-mode="dark"|"light"]（与 daisyUI data-theme 同步）
+   ============================================================ */
+:root,
+[data-color-mode='dark'] {
+  --fgColor-default: #F0F6FC;
+  --fgColor-muted: #9198A1;
+  --fgColor-onEmphasis: #ffffff;
+  --fgColor-link: #4493F8;
+  --bgColor-default: #0D1117;
+  --bgColor-muted: #151B23;
+  --bgColor-inset: #010409;
+  --bgColor-emphasis: #3D444D;
+  --borderColor-default: #3D444D;
+  --borderColor-muted: #3D444D;
+  --fgColor-accent: #4493F8;
+  --bgColor-accent-emphasis: #1f6feb;
+  --borderColor-accent-muted: #388bfd;
+  --bgColor-accent-muted: rgba(56, 139, 253, .15);
+  --fgColor-success: #3fb950;
+  --bgColor-success-emphasis: #238636;
+  --borderColor-success-muted: #2ea043;
+  --bgColor-success-muted: rgba(46, 160, 67, .15);
+  --fgColor-done: #AB7DF8;
+  --bgColor-done-emphasis: #8957e5;
+  --bgColor-done-muted: rgba(163, 113, 247, .15);
+  --fgColor-attention: #d29922;
+  --shadow-resting: 0 1px 0 rgba(1, 4, 9, .2);
+  --shadow-floating: 0 8px 24px rgba(1, 4, 9, .6);
+  --code-kw: #FF7B72;
+  --code-fn: #D2A8FF;
+  --code-str: #A5D6FF;
+  --code-num: #79C0FF;
+  --code-cm: #9198A1;
+  --code-title: #D2A8FF;
+}
+[data-color-mode='light'] {
+  --fgColor-default: #1f2328;
+  --fgColor-muted: #59636E;
+  --fgColor-onEmphasis: #ffffff;
+  --fgColor-link: #0969da;
+  --bgColor-default: #ffffff;
+  --bgColor-muted: #F6F8FA;
+  --bgColor-inset: #F6F8FA;
+  --bgColor-emphasis: #25292E;
+  --borderColor-default: #D1D9E0;
+  --borderColor-muted: #D1D9E0;
+  --fgColor-accent: #0969da;
+  --bgColor-accent-emphasis: #0969da;
+  --borderColor-accent-muted: #54aeff;
+  --bgColor-accent-muted: #ddf4ff;
+  --fgColor-success: #1a7f37;
+  --bgColor-success-emphasis: #1f883d;
+  --borderColor-success-muted: #4ac26b;
+  --bgColor-success-muted: #dafbe1;
+  --fgColor-done: #8250df;
+  --bgColor-done-emphasis: #8250df;
+  --bgColor-done-muted: #fbefff;
+  --fgColor-attention: #9a6700;
+  --shadow-resting: 0 1px 0 rgba(31, 35, 40, .04);
+  --shadow-floating: 0 8px 24px rgba(31, 35, 40, .12);
+  --code-kw: #CF222E;
+  --code-fn: #8250DF;
+  --code-str: #0A3069;
+  --code-num: #0550AE;
+  --code-cm: #59636E;
+  --code-title: #8250DF;
+}
+
+@layer base {
+  html { scroll-behavior: smooth; }
+  body {
+    @apply bg-canvas text-fg font-sans antialiased;
+    line-height: 1.65;
+    font-size: 16px;
+    overflow-x: hidden;
+  }
+  a { @apply text-link no-underline; }
+  a:hover { text-decoration: underline; }
+  code, pre { font-family: theme('fontFamily.mono'); }
+  ::selection { background: var(--bgColor-accent-muted); }
+}
+
+@layer components {
+  .wrap { @apply max-w-wrap mx-auto px-6; }
+  .btn-primary {
+    @apply inline-flex items-center gap-2 px-5 py-2.5 rounded-lg font-semibold text-sm;
+    background: var(--bgColor-success-emphasis);
+    color: var(--fgColor-onEmphasis);
+    border: 1px solid var(--borderColor-success-muted);
+    transition: filter .15s;
+  }
+  .btn-primary:hover { filter: brightness(1.1); text-decoration: none; }
+  .btn-secondary {
+    @apply inline-flex items-center gap-2 px-5 py-2.5 rounded-lg font-semibold text-sm;
+    background: var(--bgColor-default);
+    color: var(--fgColor-default);
+    border: 1px solid var(--borderColor-default);
+    transition: background .15s;
+  }
+  .btn-secondary:hover { background: var(--bgColor-muted); text-decoration: none; }
+  .sec-head { @apply text-center mb-10; }
+  .sec-head h2 { @apply text-3xl md:text-4xl font-extrabold tracking-tight mb-2; }
+  .sec-head p { @apply text-muted text-sm max-w-2xl mx-auto; }
+  .card-surface {
+    @apply rounded-xl p-6;
+    background: var(--bgColor-default);
+    border: 1px solid var(--borderColor-default);
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .card-surface:hover {
+    border-color: var(--borderColor-accent-muted);
+    box-shadow: var(--shadow-floating);
+  }
+  .icon-box {
+    @apply w-11 h-11 rounded-lg flex items-center justify-center text-xl mb-4;
+    background: var(--bgColor-accent-muted);
+    color: var(--fgColor-accent);
+  }
+  .chip {
+    @apply w-10 h-10 rounded-lg flex items-center justify-center text-xs font-bold shrink-0;
+    background: var(--bgColor-muted);
+    color: var(--fgColor-accent);
+  }
+}
+
+/* ---------- markdown 渲染（v-html 动态内容，需手写） ---------- */
+.md-body { color: var(--fgColor-default); font-size: 15px; line-height: 1.8; }
+.md-body h1, .md-body h2, .md-body h3, .md-body h4 {
+  font-weight: 700; letter-spacing: -.01em; margin: 1.9em 0 .7em; line-height: 1.3;
+  scroll-margin-top: 84px;
+}
+.md-body h1 { font-size: 1.9em; border-bottom: 1px solid var(--borderColor-default); padding-bottom: .3em; }
+.md-body h2 { font-size: 1.5em; border-bottom: 1px solid var(--borderColor-muted); padding-bottom: .25em; }
+.md-body h3 { font-size: 1.22em; }
+.md-body h4 { font-size: 1.08em; }
+.md-body > :first-child { margin-top: 0; }
+.md-body p { margin: 0 0 1em; }
+.md-body a { color: var(--fgColor-link); }
+.md-body strong { font-weight: 700; }
+.md-body ul, .md-body ol { margin: 0 0 1em; padding-left: 1.6em; }
+.md-body ul { list-style: disc; }
+.md-body ol { list-style: decimal; }
+.md-body li { margin: .25em 0; }
+.md-body li > ul, .md-body li > ol { margin: .25em 0; }
+.md-body blockquote {
+  margin: 1em 0; padding: .1em 1em;
+  border-left: 3px solid var(--borderColor-accent-muted);
+  background: var(--bgColor-accent-muted);
+  color: var(--fgColor-muted);
+  border-radius: 0 6px 6px 0;
+}
+.md-body blockquote p { margin: .5em 0; }
+.md-body :not(pre) > code {
+  font-family: theme('fontFamily.mono');
+  font-size: .88em;
+  background: var(--bgColor-muted);
+  border: 1px solid var(--borderColor-muted);
+  padding: .12em .4em;
+  border-radius: 5px;
+}
+.md-body pre {
+  margin: 1.1em 0; padding: 16px 18px; overflow-x: auto;
+  background: var(--bgColor-inset);
+  border: 1px solid var(--borderColor-default);
+  border-radius: 8px;
+  font-size: 13px; line-height: 1.7;
+}
+.md-body pre code { background: none; border: 0; padding: 0; font-size: inherit; }
+.md-body table {
+  width: 100%; margin: 1.1em 0; border-collapse: collapse; font-size: 14px; display: block; overflow-x: auto;
+}
+.md-body th, .md-body td {
+  border: 1px solid var(--borderColor-default);
+  padding: 8px 12px; text-align: left; vertical-align: top;
+}
+.md-body th { background: var(--bgColor-muted); font-weight: 700; }
+.md-body tr:nth-child(even) td { background: color-mix(in srgb, var(--bgColor-muted) 40%, transparent); }
+.md-body img { max-width: 100%; border-radius: 6px; }
+.md-body hr { border: 0; border-top: 1px solid var(--borderColor-default); margin: 2em 0; }
+.md-body .anchor { margin-left: .35em; opacity: 0; color: var(--fgColor-muted); font-weight: 400; }
+.md-body h:hover .anchor { opacity: 1; }
+
+/* highlight.js —— 用 Primer syntax token 上色 */
+.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-type { color: var(--code-kw); }
+.hljs-title, .hljs-title.function_, .hljs-section, .hljs-built_in, .hljs-class .hljs-title { color: var(--code-fn); }
+.hljs-string, .hljs-attr, .hljs-template-variable, .hljs-regexp, .hljs-addition { color: var(--code-str); }
+.hljs-number, .hljs-symbol, .hljs-bullet, .hljs-link { color: var(--code-num); }
+.hljs-comment, .hljs-quote, .hljs-deletion, .hljs-meta { color: var(--code-cm); }
+.hljs-variable, .hljs-params, .hljs-attribute { color: var(--fgColor-default); }
+.hljs-emphasis { font-style: italic; }
+.hljs-strong { font-weight: 700; }
+
+/* 快速开始代码块 */
+.c { color: var(--code-cm); }
+.p { color: var(--code-str); }
+
+/* Boxicons 尺寸微调 */
+i.bx { line-height: 1; vertical-align: middle; }

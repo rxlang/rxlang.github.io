@@ -1,0 +1,257 @@
+# 命令行接口
+
+`xen` 是 x 语言的统一 CLI（运行 + 包管理，xenon 氙；类似 npm + node 合体）。发行版只含这一个可执行文件（`x.install.sh` 会同时注册 `x` 短别名）。一般用法：
+
+```bash
+xen <command> [options] [arguments]
+```
+
+不带参数或输入 `xen help` / `xen -h` 会打印用法说明。
+
+## 命令总览
+
+| 命令 | 作用 |
+|------|------|
+| `xen run <file.x\|脚本名> [args...]` | 编译并运行脚本（VM + JIT）；支持项目入口与 x.json scripts |
+| `xen ast <file.x> [--disasm]` | 输出 AST（JSON）或 IR 反汇编 |
+| `xen build <file.x\|.> [-o out] [--ext e.cpp]` | 打包为独立可执行文件；项目目录可整包（含内嵌依赖与注册表种子） |
+| `xen init <name> [--module\|--mod]` | 创建应用项目 / 模块脚手架 |
+| `xen pack [build] [path] [-o out.xe]` | 构建模块并打包为 `.xe` |
+| `xen install <file.xe> [--local]` | 安装 `.xe` 包 |
+| `xen update` | 更新 x 语言到最新 release（Gitee 镜像 / 官方 / 镜像前缀 + sha256） |
+| `xen cmd list\|register <name> <so>\|remove <name>` | 管理全局注册指令（扩展 CLI） |
+| `xen version` | 打印版本、构建 commit 与支持的 JIT 平台 |
+
+内置命令未命中时的动态派发顺序：**x.json `scripts`**（npm 式脚本，`.x` 直跑 / 其余 `sh -c`）→ **全局注册指令**（`xen cmd register` 注册的扩展，dlopen 调 `lax_cmd_main`）。
+
+## 1. `xen run`
+
+```bash
+xen run <file.x> [--ext <so>] [--no-opt] [--no-jit | --jit] [--trace] [--] [args...]
+xen run <目录>                  # 读该目录 x.json / x.mod.json 的 entry
+xen run                         # 等价于 xen run .（当前项目入口）
+xen run <脚本名> [args...]      # 命中当前项目 x.json 的 scripts
+```
+
+**参数**
+
+| 参数 | 说明 |
+|------|------|
+| `<file.x>` / `<目录>` | 要运行的脚本路径；传目录时读该目录清单的 `entry`；省略时用当前目录清单的 `entry`（两者都没有则报错，退出码 2） |
+| `--ext <so>` | 加载 C/C++ 扩展动态库，可多次指定；等价于脚本中的 `import` 前置注册 |
+| `--no-opt` | 关闭编译优化 |
+| `--no-jit` | 禁用 JIT，纯解释执行 |
+| `--jit` | 强制启用 JIT（默认启用） |
+| `--trace` | 打开执行跟踪，打印指令级信息到 stderr |
+| `--` | 之后的全部参数作为程序参数，不再解析为选项 |
+| `args...` | 传给程序的参数，脚本内可通过 `from sys import argv` 访问 |
+
+**行为**
+
+1. 编译目标文件（含其 `import` 的文件模块）为 `IRProgram`（IR v4）；
+2. 读取当前项目 `x.json` 的 `registry` 段焊入 `registrySeed`（项目级注册表首开播种）；
+3. 加载 `--ext` 指定的扩展与脚本中内嵌的扩展；
+4. 由 VM 执行主模块；`import` 未命中内置模块时按「内嵌包 → 项目源码 → 项目 `.x/module/` → 全局 `$X_HOME/module/`」解析包。
+
+**缓存**：编译产物缓存在源码旁的 `_x_/<entry>.e`（格式 `XECCH` + 源码指纹 + IR 字节）。入口及其依赖的路径/mtime/size 全命中才复用，否则重编译。删除 `_x_` 目录即强制重编。
+
+**示例**
+
+```bash
+xen run tests/full_test.x
+xen run app.x --port 8080          # --port 作为程序参数传入
+xen run app.x --ext ./mathx.so     # 加载扩展
+xen run hello                      # 项目 x.json scripts["hello"]
+```
+
+## 2. `xen ast`
+
+```bash
+xen ast <file.x> [--disasm]
+```
+
+**参数**
+
+| 参数 | 说明 |
+|------|------|
+| `--disasm` | 输出 IR 反汇编而非 AST |
+
+**行为**
+
+- 默认模式：对源码做词法与语法分析，输出 AST 的 JSON 表示（含节点类名、行号、字段）。
+- `--disasm` 模式：完整编译为 IR，输出人类可读的字节码清单（常量/名字/函数/类数量、每个函数的指令序列与跳转目标）。
+
+**示例**
+
+```bash
+xen ast tests/smoke.x
+xen ast tests/smoke.x --disasm
+```
+
+输出示例（反汇编）：
+
+```text
+; xen IR disassembly — hello.x
+; constants: 3, names: 3, funcs: 2, classes: 0
+
+func[0] <module> (params=0, locals=0, cells=0, free=0, module)
+     0: MAKE_FUNCTION func=1 defaults=0 free=0
+     9: STORE_GLOBAL fib (0)
+```
+
+## 3. `xen build`
+
+```bash
+xen build <file.x> [-o <out>] [--ext <e.cpp>] [--no-opt] [--] [args...]
+xen build . [-o <out>]          # 项目模式：x.json 入口 + 依赖内嵌
+```
+
+**参数**
+
+| 参数 | 说明 |
+|------|------|
+| `<file.x>` 或 `.` | 入口脚本，或项目目录（读 `x.json`） |
+| `-o <out>` | 输出路径；默认去掉 `.x` 后缀 |
+| `--ext <e.cpp>` | 把 C/C++ 扩展源码编译为 `.so` 并内嵌进产物，可多次指定 |
+| `--no-opt` | 关闭编译优化 |
+
+**行为**
+
+1. 编译脚本（项目模式下含依赖）为 IR；
+2. 项目模式下把 `dependencies` 对应包的 `export.e` 字节焊入 `embeddedPkgs`，把 `registry` 段焊入 `registrySeed` —— 产物在无 `~/.x` 的机器上也可独立运行；
+3. 对每个 `--ext`，用与当前 xen 目标平台匹配的 C++ 编译器生成 `.so`，写入 IR 的扩展表；
+4. 读取 xen 自身二进制，依次写入「自身 + IR + `LAXTRAIL` 魔数 + IR 长度」，设置可执行权限。
+
+产物可直接运行，启动时检测自身尾部 `LAXTRAIL` 标记，反序列化 IR 并执行，无需安装 xen 或保留源码。
+
+**示例**
+
+```bash
+xen build hello.x -o hello
+./hello
+
+xen build app.x --ext extensions/demo.cpp -o app   # 内嵌 mathx 模块
+xen build . -o myapp                               # 项目整包（依赖内嵌）
+```
+
+## 4. `xen init`
+
+```bash
+xen init <name>              # 应用项目：src/main.x + x.json + x.lock.json
+xen init <name> --module     # 模块：x.mod.json + x.lock.json + src/main.x + src/export.x + .c++/
+```
+
+应用清单 `x.json` 支持 npm 式自定义指令：
+
+```json
+{
+  "name": "abc", "version": "0.1.0", "entry": "src/main.x",
+  "scripts": { "hello": "src/main.x", "build": "xen build ." },
+  "dependencies": { "demo": "1.0.0" },
+  "registry": { "keys": ["app/config"] }
+}
+```
+
+`xen <脚本名>` 直接触发 `scripts` 里的命令。模块清单 `x.mod.json` 声明 `export`（导出入口，默认 `src/export.x`）、`cxx`（C++ 扩展产物）、`deps`。纯 `.x` 模块可删除 `.c++/` 目录。
+
+## 5. `xen pack build`
+
+```bash
+xen pack build . [-o out.xe]
+```
+
+把模块整合为 `.xe` 自定义二进制容器（**非 zip**）：
+
+```text
+XEPKG\0\0\0 | u32 version | manifest JSON | 文件段（path|arch|kind|data）
+```
+
+- `export.x` 以严格导出模式编译为 `export.e`（导出面名字+种类：FUNC/CLASS/IFACE/BOX/CONST；重名直接编译报错）；
+- 入口编译为 `module/<名>.e`；
+- C++ 扩展自动扫描 `.c++/*.cpp`（编译）与 `<arch>/*.so`（直接打包），按 arch 标记（ANY/x86_64/x86/aarch64/armv7）。
+
+## 6. `xen install`
+
+```bash
+xen install <file.xe> [--local]
+```
+
+- 只解出**当前平台**的 C++ 产物；包内有 C++ 段但缺当前平台 `.so` 时报错；
+- 装到「安装目录/.x/module/示例/」：`module/*.e`、`c++/<arch>/*.so`、`meta.json`、`export.e`；
+- 默认全局（`~/.x/module/`，`$X_HOME` 可覆盖），`--local` 装项目 `.x/module/`；
+- 在项目目录内执行时，把本次安装记录进该项目的 `x.lock.json`
+  （`lockfileVersion` + `packages{version, integrity}`，`integrity` 为整个 `.xe` 的 sha256）。
+  在项目外执行只装包，不产生锁文件。
+
+安装后全局可 `import`：
+
+```python
+from demo import hello, VERSION
+```
+
+import 2 精确导入命名冲突直接报错：`export.x` 内重名报「导出名冲突」，与当前作用域已有名字冲突报「导入名冲突」。
+
+## 7. `xen update`
+
+```bash
+xen update            # 源顺序与 x.install.sh 一致
+```
+
+按下面的顺序回退下载与本机匹配的 `xen-linux-<arch>.tar.gz`，**SHA256 校验通过后**原地替换自身：
+
+| 顺序 | 源 | 覆盖方式 |
+|------|----|----------|
+| 1 | Gitee 国内镜像 `https://gitee.com/gitrtcn/x-lang/releases/download/latest/` | `XEN_GITEE_BASE`（整体地址）/ `XEN_GITEE_REPO`（仓库名）；`XEN_NO_GITEE=1` 跳过 |
+| 2 | 镜像前缀 + 官方 URL | `XEN_MIRRORS="https://ghfast.top/ ..."` |
+| 3 | GitHub 官方 release | — |
+
+`.sha256` 也按同一顺序回退获取（官方不可达时不会放弃校验）；校验不通过视为该源失败、继续下一个。
+Termux / Android 自动选 `*-bionic` 构建（glibc 二进制会被 bionic seccomp 以 SIGSYS 杀掉）。
+
+## 8. `xen cmd`（扩展 CLI 全局指令）
+
+```bash
+xen cmd register <name> <so>   # 注册：复制 .so 到 ~/.x/cmds/ 并写 ~/.x/cmds.json
+xen cmd list
+xen cmd remove <name>
+xen <name> [args...]           # 派发：dlopen → lax_set_api → lax_extension_register → lax_cmd_main
+```
+
+扩展也可以在运行期自注册（`lax_register_command` API，见 [扩展文档](EXTENSION.md)），由 xen 统一持久化。派发时返回进程退出码。
+
+## 9. `xen version`
+
+```text
+xen 1.0.0 (x-lang)
+构建: 926e1da (2026-12-10T12:14:36Z)
+VM + JIT (x86-64/x86-32/arm64/arm32)
+```
+
+第二行是编译时注入的源码 commit 与 UTC 构建时间（`make` 从 `git rev-parse` 取），用来快速判断「跑的是不是最新代码」：改完源码忘了 `make`、或者 `build/native/xen` 与 `~/.local/bin/xen` 不是同一个文件时，这一行会立刻暴露。
+
+## 环境变量
+
+| 变量 | 作用 |
+|------|------|
+| `X_HOME` | xen 全局安装目录（默认 `~/.x`）：`module/`（包）、`cmds/` 与 `cmds.json`（全局指令） |
+| `XEN_MIRRORS` | `xen update` 的镜像前缀列表（空格分隔） |
+| `XEN_GITEE_REPO` / `XEN_GITEE_BASE` | `xen update` 的 Gitee 镜像仓库 / 基址（默认 `gitrtcn/x-lang`） |
+| `XEN_NO_GITEE=1` | `xen update` 跳过 Gitee 源 |
+| `LAX_JIT_TRACE=1` | 打印 JIT 函数调用跟踪（参数列表） |
+| `LAX_JIT_STATS=1` | 打印哪些函数编译成功/失败及原因（编译期一次性输出） |
+| `LAX_JIT_DUMP=1` | 打印每个函数的 `maxStack`、生成代码长度、未绑定标签等 |
+| `LAX_JIT_DENY=OP_XXX,OP_YYY` | 让指定指令不进 JIT，用于二分定位「JIT 与解释器结果不一致」 |
+| `LAX_SAMPLE=1` | 1ms 一次 `SIGPROF` 采 PC，退出时按符号聚合打印自身时间占比 |
+| `LAX_PROF=1` | 按函数统计解释执行的指令数与指令频次（JIT 帧不计） |
+
+## 退出码
+
+| 码 | 含义 |
+|----|------|
+| 0 | 成功 |
+| 1 | 编译错误、运行时错误或扩展加载失败 |
+| 2 | 命令行用法错误（未知命令、目录下找不到 `x.json`/`x.mod.json`、缺少文件参数） |
+
+## 实现说明
+
+命令行的具体处理逻辑见 [打包与扩展实现](../Achieve/PACKAGING.md)。

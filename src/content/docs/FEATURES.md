@@ -1,0 +1,246 @@
+# 特性总览
+
+本文档列出 x-lang 语言与运行时的全部能力。语法与接口细节见 [API 文档](api/README.md)，实现原理见 [实现文档](Achieve/README.md)。
+
+## 1. 语言基础
+
+### 1.1 词法与字面量
+
+| 能力 | 说明 |
+|------|------|
+| 缩进块 | Python 风格，`INDENT` / `DEDENT` 由缩进栈产生 |
+| 注释 | `#` 到行尾 |
+| 整数 | 十进制、`0x` 十六进制、`0o` 八进制、`0b` 二进制，支持 `_` 分隔（如 `1_000`） |
+| 浮点 | `3.14`、`.5`、`1e10` |
+| 字符串 | 单引号/双引号、三引号多行串、`r"..."` 原始串、`f"..."` 插值串 |
+| 常量 | `None`、`True`、`False` |
+
+### 1.2 运算符
+
+| 类别 | 运算符 |
+|------|--------|
+| 算术 | `+` `-` `*` `/` `//` `%` `**` |
+| 位运算 | `<<` `>>` `&` `\|` `^` `~` |
+| 比较 | `==` `!=` `<` `<=` `>` `>=` `is` `is not` `in` `not in` |
+| 链式比较 | `0 <= x < 10`（Python 语义：逐段短路，中间值只求值一次） |
+| 布尔 | `and` `or` `not` |
+| 增强赋值 | `+=` `-=` `*=` `/=` `//=` `%=` `**=` `<<=` `>>=` `&=` `\|=` `^=` |
+| 下标/切片 | `a[i]`、`a[1:]`、`a[::2]`、`a[1:5:2]` |
+
+### 1.3 数据结构
+
+- 标量：`int`（64 位）、`float`（double）、`bool`、`None`
+- 容器：`str`、`list`、`tuple`、`set`、`dict`（保序）、`range`、`bytearray` / `bytes`（字节数组）
+- 对象字面量：`Object { name: "test", nested: [1, 2] }`
+- 切片表达式：`a[lower:upper:step]`（三段均可省略，支持负步长，如 `a[::-1]`）
+
+## 2. 控制流
+
+| 特性 | 示例 |
+|------|------|
+| 条件 | `if x > 10: ... elif x > 5: ... else: ...` |
+| 循环 | `for i in items: ...`、`while x > 0: ...` |
+| 中断 | `break`、`continue`、标签 break（`outer:` + `break outer`） |
+| 模式匹配 | `match x:` + `case 1:` / `case [a, b]:` / `case {"key": k}:` / `case _:` |
+| 多分支 | `switch x:` + `case 1, 2:` / `default:` |
+| 断言 | `assert cond, "message"`（失败抛 `AssertionError`，可被捕获） |
+| 异常 | `try:` / `except T as e:` / `else:` / `finally:`、`raise X("msg")`、裸 `raise` 重抛 |
+| 上下文管理 | `with EXPR as N:`、`with A() as a, B() as b:`（`__enter__` / `__exit__` 协议） |
+| 删除 | `del name`、`del obj.attr`、`del obj[key]`、`del a, b[0]` |
+| 其他 | `pass`、`return`、`yield` |
+
+### 2.1 异常处理
+
+异常是语言级一等对象：`try/except/else/finally` 语义与 Python 一致，
+`raise` 抛出异常对象，未捕获时由顶层打印 `未捕获的异常: <类型>: <消息>` 并附调用回溯
+（退出码 1）。
+
+```python
+def parse(text):
+    try:
+        return int(text)
+    except ValueError as e:
+        print("不是整数:", e)
+        return 0
+    finally:
+        print("解析完成")
+```
+
+| 能力 | 说明 |
+|------|------|
+| 捕获 | `except ValueError:`、`except ValueError as e:`（`e` 为异常对象） |
+| 类型匹配 | 按类继承链匹配：`except ArithmeticError` 能抓到 `ZeroDivisionError` |
+| 多有分支 | 依次匹配，只执行第一个命中的子句；`except (ValueError, TypeError):` 支持元组 |
+| 兜底 | 裸 `except:` 捕获所有异常（等价于 `except Exception:`） |
+| 正常路径 | `else:` 仅在 try 体无异常时执行，且其内部异常不被本 try 捕获 |
+| 清理 | `finally:` 恒执行（正常 / 异常 / `return` / `break` / `continue` 路径都会展开） |
+| 抛出 | `raise ValueError("坏值")`、`raise MyError(...)`；裸 `raise` 重新抛出当前异常 |
+| 运行时错误可捕获 | `ZeroDivisionError` / `IndexError` / `KeyError` / `NameError` / `TypeError` / `AttributeError` / `AssertionError` 等统一进入异常机制 |
+| 自定义异常 | `class AppError(Exception): pass`，支持多层继承与额外属性 |
+| 跨帧传播 | 异常穿过任意层函数调用 / 生成器 / JIT 帧后由最近的匹配 handler 接手 |
+| 传播开销 | 帧间传播走「状态位 + 显式回退」而非 C++ 栈展开，`raise`+`except` 热路径 10 万次约 24ms（与 CPython 同量级） |
+
+### 2.2 上下文管理器（with）
+
+`with` 用 `__enter__` / `__exit__` 协议封装"进入—使用—清理"，清理在正常结束、
+`return`、`break`、`continue` 与异常路径上都会执行；`__exit__` 返回真值可吞掉异常。
+
+```python
+with open("config.txt") as f:
+    text = f.read()          # 退出块时文件自动关闭
+
+with lock, open(p) as f:     # 多条目嵌套，逆序退出
+    ...
+```
+
+| 能力 | 说明 |
+|------|------|
+| 绑定 | `as` 拿到 `__enter__()` 的返回值（不写 `as` 则丢弃） |
+| 多条目 | 依次进入、逆序退出 |
+| 异常语义 | `__exit__` 收到 `(exc_type, exc, None)`；返回假值则异常继续传播，真值则吞掉 |
+| 提前离开 | `return` / `break` / `continue` 离开时以 `(None, None, None)` 调用 `__exit__` |
+| 内建支持 | `open()` 返回的文件对象可直接用于 `with` |
+
+内建异常层次（`except` 按此链匹配）：
+
+```
+Exception
+├── ArithmeticError ├── ZeroDivisionError └── OverflowError
+├── LookupError     ├── IndexError        └── KeyError
+├── TypeError  ValueError  NameError  AttributeError  AssertionError
+├── RuntimeError    ├── NotImplementedError  └── RecursionError
+└── OSError ├── IOError   ├── ImportError  ├── StopIteration
+    ├── KeyboardInterrupt  └── SystemExit
+```
+
+异常对象接口：`str(e)` 取消息、`repr(e)` 形如 `ValueError('坏值')`、
+`e.type` / `e.message` / `e.args`、`type(e)` 返回对应异常类、
+`isinstance(e, ValueError)` 按继承链判断。
+
+## 3. 函数与作用域
+
+- `def` 定义函数，支持默认参数、关键字参数、`*args`（打包为元组）、`**kwargs`（收集为字典）、类型注解、返回注解
+- `lambda` 匿名函数
+- 闭包：内层函数捕获外层变量，由编译器 `cell` / `free` 机制实现
+- `global` / `nonlocal` 声明
+- 生成器：`yield` 产出值，函数标记为生成器后惰性执行
+- 装饰器：`@decorator`、`@decorator2(arg=1)`
+- 文档字符串：函数/类首条字符串表达式作为 `doc` 元数据
+- 推导式：`[x*x for x in range(5)]`、`{k: k*2 for k in keys}`、`{x for x in xs if ...}`
+- 生成器表达式：`sum(x*x for x in range(10))`、`(x for x in xs)`、`any(v > 0 for v in vs)`（惰性 + 可短路，自成作用域）
+- 条件表达式：`a if cond else b`（等价于 Python 三元表达式）
+
+## 4. 面向对象
+
+- `class` 定义类，支持继承、实例属性、方法、`self`
+- `interface` 定义接口；`class C(I):` 的 `implements` 由编译器在编译期检查接口方法是否存在
+- `enum` 定义枚举，成员自动/显式赋值
+- 特殊方法：`__init__`、`__add__`、`__eq__` 等运算符重载
+- `super()` 调用父类实现：`super().__init__(...)`、`super().method(...)`（编译期改写为
+  `Base.method(self, ...)`，零运行时开销）；嵌套函数内可用显式两参形式 `super(Base, self)`
+- 参数属性：构造方法参数可标注 `private` / `public` / `readonly`，自动赋值给 `self`
+- 类变量注解与反射信息（`__annotations__` 风格）
+
+## 5. 类型系统
+
+| 特性 | 示例 |
+|------|------|
+| 类型注解 | `x: int = 42`、`def f(a: str) -> int:` |
+| 泛型 | `def identity<T>(value: T) -> T:` |
+| 类型转换 | `s = n as string` |
+| 运行时检查 | `n satisfies int`、`obj instanceof Class` |
+| 类型查询 | `typeof n` → `"int"` / `"float"` / `"str"` / `"bool"` / `"NoneType"` / `"list"` / `"tuple"` / `"dict"` / `"set"` |
+| 非空断言 | `u = n!` |
+| 联合/可选类型 | `z: int \| string = 1`、`T?` |
+| 类型别名 | `type MyInt = int`（**编译期展开**：可用于注解，不是运行时名字） |
+| 高级类型 | `keyof`、`infer`、条件类型、映射类型、类型模板（AST/反射层） |
+| 概念约束 | `concept Numeric:` + `def f<T: Numeric>(x: T)` |
+| 常量 | `constexpr LIMIT = 10 * 10`、`constexpr def ...` |
+
+**实现层级说明**：注解、泛型参数、接口列表以元数据形式保存在 IR 中供反射使用；`concept` 除元数据外，还会在运行时创建"概念类型对象"，使 `isinstance(x, C)` 可执行方法集检查。带约束的泛型函数（如 `def f<T: C>(x: T)`）在**调用时**对实参做运行时约束校验：内置标量/容器类型宽松通过，自定义类型须满足 concept 方法集。`as` / `satisfies` / `instanceof` / `typeof` / `!` 有对应字节码指令并在运行时求值。
+
+> 定位说明：x-lang 是动态语言，类型系统的目标是**运行时结构化约束与方法集检查**，而非静态类型推导。
+
+## 6. 并发
+
+| 特性 | 示例 |
+|------|------|
+| 协程 | `async def f(): ...` + `await f()` |
+| goroutine | `go f(args)` — 新线程异步执行，**返回可 `join()` 的 Task 句柄**（结构化并发） |
+| 任务等待 | `t.join()` 等待完成并取回返回值、`t.done()` 查询状态；子线程异常在 `join()` 处重抛 |
+| 同步原语 | `Lock()` 提供 `acquire()` / `release()` / `try_acquire()`，保护 goroutine 间共享可变状态 |
+| 通道 | `ch = make(chan int, 4)`、`ch <- v`、`<-ch` |
+| 非阻塞收发 | `ch.try_send(v)`、`ch.try_recv()` |
+| 多路选择 | `select` + `case ch <- v:`（发送）/ `case v := <-ch:`（接收并绑定）/ `case <-ch:`（接收不绑定）/ `default:` |
+| 延迟执行 | `defer f()` — 函数返回前按 LIFO 执行 |
+
+**线程安全**：对象引用计数为原子操作；全局命名空间 `ModuleObj.attrs` 加锁保护；JIT 引擎状态加锁；goroutine 标志为 `thread_local`。共享可变对象由使用者通过 `Lock` 显式同步。
+
+## 7. 模块与 I/O
+
+- `import os`、`from sys import argv`、`from m import (a, b)`（括号可跨行）、`import urllib.parse`
+- **import 2**：`from m import a, b` 精确导入包/模块的导出面；`src/export.x` 可导出函数、
+  类、接口、boxing 类（`class Box(Integer)`）与常量；`export.x` 内重名报「导出名冲突」，
+  与当前作用域已有名字冲突报「导入名冲突」——都在编译期直接失败，不做静默覆盖
+- 模块自省：`__name__`（主脚本 `"__main__"`，被导入模块为模块名）、`__file__`（自身源码路径），
+  因此 `if __name__ == "__main__": main()` 可直接使用
+- **30 个内置模块**（满血版，见 [标准库](api/STDLIB.md)）：
+  - 基础：`sys`、`os`、`math`、`json`、`time`、`random`、`re`、`argparse`、`ast`、`tokenize`（共 30 个：基础 10 + 编码/哈希 5 + 数据结构 6 + 函数式与文本 7 + 数据库与注册表 2）
+  - 编码/哈希：`hashlib`（MD5/SHA1/SHA256/SHA512）、`base64`、`binascii`、`uuid`、`urllib.parse`
+  - 数据结构与算法：`struct`、`csv`、`pathlib`、`collections`、`heapq`、`bisect`
+  - 函数式与文本：`itertools`、`functools`、`statistics`、`string`、`textwrap`、`datetime`、`shutil`
+  - 数据与配置：`sql`（内嵌 SQLite 3.49，Connection/Statement）、`registry`（类 Windows
+    根/子键/值树，global / project / `x-uid:` 临时注册表，SQLite WAL + 每进程独立连接）
+- 文件：`open()` 返回文件对象，支持 `read` / `readline` / `readlines` / `write` / `close` / `flush` / `tell` / `seek`
+- 标准输入输出：`print`、`input`
+
+## 8. 内置函数与反射
+
+- 类型转换：`int`、`float`、`str`、`bool`、`list`、`tuple`、`set`、`dict`、`range`、`bytearray`、`bytes`、`object`
+- 数学：`abs`、`round`、`pow`、`min`、`max`、`sum`
+- 序列：`sorted`、`reversed`、`enumerate`、`zip`、`map`、`filter`、`iter`、`next`、`all`、`any`
+- 反射：`type`（返回 `"<class 'int'>"` 形式的类型名）、`isinstance`、`issubclass`、`hasattr`、`getattr`、`setattr`、`delattr`、`dir`、`callable`、`len`、`hash`、`repr`、`id`
+- 字符串：`chr`、`ord`、`hex`、`oct`、`bin`、`format`
+- 元编程：`compile`、`exec`、`eval`、`locals`（当前帧局部变量快照字典）、`globals`（当前模块全局命名空间快照字典）、`ast.parse/dump/walk`、`tokenize.tokenize`
+- 其他：`open`、`input`、`make`、`sleep1ms`
+
+完整签名见 [内置函数](api/BUILTINS.md)、[标准库](api/STDLIB.md)、[内建类型方法](api/TYPES.md)。
+
+## 9. 执行引擎与工程能力
+
+| 能力 | 说明 |
+|------|------|
+| 字节码 IR | 每条指令有固定/变长编码，可 `xen ast --disasm` 查看 |
+| 栈式 VM | 每帧含局部变量槽、cell、栈、指令指针、defer 列表、异常表栈 |
+| JIT | 基于内嵌 SLJIT；x86-64 / x86-32 / arm64 / arm32 单后端（全平台可 JIT；32 位标量运算回退助手）；循环函数首调即编译、其余阈值可配（默认 8）；支持调用、全局读写、属性读写、下标、容器、迭代、整数/浮点运算与比较的本地代码生成（属性/全局读走单态 IC，引用计数内联）；三模式语义一致性测试 |
+| IR 序列化 | 二进制格式 `LAXIR\0` + 版本（当前 v4）+ 常量池/名字池/函数表等；v4 新增导出面、注册表种子、包名/版本、内嵌包段 |
+| 独立打包 | `xen build` 将自身可执行文件 + IR + `LAXTRAIL` trailer 拼接；项目模式内嵌依赖与注册表种子 |
+| 包管理（xen） | `xen init/pack/install`：x.json / x.mod.json / x.lock.json 清单（npm 式 scripts/dependencies/registry）、`.xe` 二进制容器（元信息 + `.e` + 各平台 C++ 扩展按 arch 标记）、全局 `~/.x/module/` 安装、sha256 integrity 锁定 |
+| import 2 | `from m import a, b` 精确导入；`src/export.x` 导出面支持函数/类/接口/boxing/常量；命名冲突（导出重名 / 导入与作用域冲突）直接编译报错；解析顺序：内置模块 → 内嵌包 → 项目源码 → 项目 `.x/module/` → 全局 `$X_HOME/module/` |
+| `_x_` 缓存 | 编译产物缓存在源码旁 `_x_/<entry>.e`（指纹 = 路径+mtime+size），全命中直接复用 |
+| SQL API | `sql` 模块（SQLite 3.49 内嵌单文件）：Connection/Statement、exec/query/prepare/bind/step |
+| 注册表 API | `registry` 模块（类 Windows 根/子键/值树）：global / project（x.json `registry` 段编译期焊入种子）/ `create_temp()` 临时 `x-uid:`；SQLite WAL + 每进程独立连接 |
+| 扩展 CLI | `lax_register_command` 注册全局指令，`xen cmd` 管理，`xen <name>` dlopen 派发 `lax_cmd_main` |
+| 发行版 | `x.install.sh` 一键安装（多镜像 + sha256）、`xen update` 自更新、CI 六平台自动发布 release（含 `latest.json` 清单） |
+| 错误诊断 | 带文件/行/列的 `XError`，运行时错误附调用回溯 |
+| 调试 | `--trace` 执行跟踪、`LAX_JIT_TRACE` JIT 跟踪、`--jit-threshold N` 阈值调节、`LAX_JIT_DUMP` 编译诊断、`LAX_SAMPLE=1` 采样剖析、`LAX_PROF=1` 指令频次统计 |
+
+详见 [架构文档](ARCHITECTURE.md)。
+
+## 10. 已知限制
+
+以下能力**尚未实现**，文档中不再作为可用特性描述：
+
+| 限制 | 说明 |
+|------|------|
+| 仅关键字参数 | 不支持 `def f(a, *, k=1)` 语法 |
+| 类型别名 | `type X = int` 只在编译期展开，不产生运行时名字 |
+| 类模式位置参数 | `case Point(x, y)` 按属性名匹配；`case Point(1, 2)` 这样的字面量位置参数不支持 |
+| 模块级前向引用 | 模块级函数在使用点之后定义不可见（无提升） |
+| `del` 局部变量 | `del` 支持全局名 / 属性 / 下标元素；局部变量是栈槽，暂不支持 `del x`（编译期报错） |
+| `except` 的类型 | 必须是类型名字面量或其元组（`except (A, B)`）；不支持先放进变量再 `except var`（该分支会当成不匹配） |
+| boxing 类的运算 | `class Box(Integer)` 的实例是独立类型，`Box(7) + 1` 这类与基础类型混合的运算不支持（构造、`isinstance`、属性访问正常） |
+| `x.lock.json` 校验 | 记录 `integrity`（整个 `.xe` 的 sha256）但 `xen build` 尚未拿它做比对；换过依赖后需重新 `xen install` |
+| SQL 并发写 | 未设 `busy_timeout`，多进程同时写同一库可能拿到 `SQLITE_BUSY` |
+| 临时注册表回收 | `create_temp()` 生成的 `x-uid:` 库文件不会自动清理，需手动删 `$X_HOME/registry/tmp-*.db` |
+| 推导式作用域 | 列表/集合/字典推导式的循环变量与外层共用作用域（生成器表达式则自成作用域） |
