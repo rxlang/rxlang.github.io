@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-color-mode="dark" data-theme="primer-dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta name="description" content="xen registry 协议文档：API 契约、鉴权、发布流程与 CLI 子命令参考。" />
+  <title>xen Registry 协议文档 — x-lang</title>
+  <link rel="icon" type="image/png" href="/assets/logo-512.png" />
+  <script>
+    try {
+      var t = localStorage.getItem('rxlang-theme') || 'dark';
+      document.documentElement.setAttribute('data-color-mode', t);
+      document.documentElement.setAttribute('data-theme', t === 'dark' ? 'primer-dark' : 'primer-light');
+    } catch (e) {}
+  </script>
+  <script>
+    window.addEventListener('load', function () {
+      setTimeout(function () {
+        if (document.getElementById('app').childElementCount > 0) return;
+        var k = 'rxlang-recovered-' + location.pathname;
+        try {
+          if (sessionStorage.getItem(k)) return;
+          sessionStorage.setItem(k, '1');
+        } catch (e) {}
+        location.reload(true);
+      }, 2500);
+    });
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+  <script type="module" src="/src/registry.js"></script>
+</body>
+</html>

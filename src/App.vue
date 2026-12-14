@@ -36,8 +36,9 @@ const dlBase = 'https://github.com/rxlang/x-lang/releases/download/v1.0.0'
 
 const ecosystem = [
   { icon: 'bxl-github', title: 'x-lang', desc: '语言核心：编译器、虚拟机与 JIT。', href: 'https://github.com/rxlang/x-lang' },
-  { icon: 'bx-code-block', title: 'x-lang-syntax', href: 'https://github.com/rxlang/x-lang-syntax', desc: '编辑器语法高亮：VS Code / TextMate / Sublime。' },
+  { icon: 'bx-package', title: 'Registry', desc: '包注册中心：发布、发现、安装模块，附协议文档。', href: 'https://registry.rtcnnavext.de5.net' },
   { icon: 'bx-book-open', title: '在线文档', href: '/docs/', desc: '27 篇语言与工具文档，站内全文搜索。' },
+  { icon: 'bx-code-block', title: 'x-lang-syntax', href: 'https://github.com/rxlang/x-lang-syntax', desc: '编辑器语法高亮：VS Code / TextMate / Sublime。' },
   { icon: 'bx-question-mark', title: '常见问题', href: '/fqa/', desc: '从安装到语言的常见疑问解答。' },
 ]
 </script>

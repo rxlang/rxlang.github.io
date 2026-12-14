@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import ThemeToggle from './ThemeToggle.vue'
 
 defineProps({
-  // 当前高亮项：home / docs / fqa
+  // 当前高亮项：home / docs / fqa / registry
   active: { type: String, default: '' },
 })
 
@@ -12,6 +12,7 @@ const menuOpen = ref(false)
 const links = [
   { key: 'home', label: '首页', href: '/' },
   { key: 'docs', label: '文档', href: '/docs/' },
+  { key: 'registry', label: 'Registry', href: '/registry/' },
   { key: 'fqa', label: '常见问题', href: '/fqa/' },
   { key: 'github', label: 'GitHub', href: 'https://github.com/rxlang/x-lang' },
 ]

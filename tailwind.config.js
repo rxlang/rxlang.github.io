@@ -6,6 +6,7 @@ export default {
     './index.html',
     './docs/index.html',
     './fqa/index.html',
+    './registry/index.html',
     './src/**/*.{vue,js,ts}',
   ],
   theme: {
