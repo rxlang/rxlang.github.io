@@ -35,6 +35,7 @@ mymod/
 ├── src/
 │   ├── main.x      # 自测入口（不导出）
 │   └── export.x    # 导出面（x.mod.json 的 export）
+├── .github/workflows/publish.yml  # push tag v<ver> 自动 pack 全平台 + publish
 └── .c++/           # 可选的 C++ 扩展（纯 .x 模块可整个删掉）
     ├── demo.cpp
     └── x86_64/demo.so
@@ -71,7 +72,7 @@ mymod/
 |------|------|
 | `entry` | 默认入口脚本；`xen run`（无参数）与该目录下 `xen build .` 使用 |
 | `scripts` | **npm 式自定义指令**：`xen <名字>` 直接触发。值为 `.x` 路径时用 VM 直接跑；否则交给 `sh -c`（可再带参数） |
-| `dependencies` | 依赖的模块名 → 版本；`xen build .` 会把对应包的 `export.e` 焊进产物 |
+| `dependencies` / `deps` | 依赖键 → 版本；键支持 `name`、`scope/name`、`@scope/name[@ver]`（值以数字开头为精确版本，否则取 latest）。`xen build .` 会把对应包的 `export.e` 焊进产物；无参数 `xen install` 会从 registry 逐个安装并写 `x.lock.json` |
 | `registry` | 项目级注册表初始内容；编译期焊入 IR，运行时首次打开 `registry.open("project")` 时播种 |
 
 ### `x.mod.json`（模块）
@@ -144,6 +145,30 @@ import demo                      # 也可整模块导入，用 demo.hello(...)
 作用域规则与语言一致：函数/类/接口体开新作用域（形参先入集合），`if`/`try`/`for`/`while`/
 `with`/`match` 子块与所在作用域同级。
 
+### 原生包（`native: true`）
+
+API 由 C++ 扩展 `.so` 提供、没有 `.x` 导出面的包，称**原生包**。清单里标记：
+
+```json
+{
+  "name": "flsdk", "version": "5.2.0", "entry": "src/main.x",
+  "cxx": ["flsdk"], "native": true, "deps": {}
+}
+```
+
+- `xen pack` 遇到 `native: true` **不生成 `export.e`**，只把 `c++/<arch>/*.so` 原样收进 `.xe`。
+- 用户 `xen add/install` 后，`.so` 落地到 `$X_HOME/module/<name>/c++/<arch>/`。
+- `import <name>` 时：`builtinModule` 在内置模块与 `export.e` 都未命中后，自动查找并 dlopen 该 `.so`；扩展的 `lax_extension_register` 通过 `lax_register_function(vm, "<name>", ...)` 注册模块与函数，VM 取回该模块。
+- 因此原生包**安装后直接 `import`，无需 `xen run --ext`**。`xen build` 时同样可用（构建期内嵌或运行时加载均可）。
+
+原生包约束：
+- `.so` 需导出 `lax_extension_register`（以及可选的 `lax_set_api`），用 `src/abi.h` 的稳定 ABI。
+- 按平台提供 `c++/<arch>/*.so`；安装端只落地当前 arch，缺当前平台产物会在 `xen add` 时报错。
+- `.so` 内若依赖第三方动态库（如 zlib），目标机器需有对应运行库；尽量静态链接或仅依赖系统常见库。
+- **ABI 2**（`#define LAX_ABI_VERSION 2`）支持完整类型：list/dict/tuple/set/bytes、类型谓词、`lax_call`/迭代/`lax_raise` 扩展点、引用管理与 JSON（`lax_value_from_json`/`to_json`）；见 [EXTENSION.md](EXTENSION.md)。ABI 1 手写扩展（仅标量）继续可用，新字段追加在表末尾，二进制兼容。
+- **纯 C++ 项目**（`native:true, cpp:true`）：`xen init <名> --cpp` 创建，写普通 C++ 函数即可，`xen pack` 自动扫描导出，无需 `export.x` 与手写包装；支持 `-m/--makefile` 自定义构建（见 [EXTENSION.md §7–8](EXTENSION.md)）。
+- 参考实现与首个实战包：`@rxlang/flsdk`（15 模块前缀 / 153 函数）。
+
 ## 4. `.xe` 容器
 
 `xen pack build` 的产物是**自定义二进制容器**（不是 zip/tar）：
@@ -163,7 +188,7 @@ import demo                      # 也可整模块导入，用 demo.hello(...)
 └──────────────────────────────────────────────────────────────┘
 ```
 
-- **arch**：`ANY` / `x86_64` / `x86` / `aarch64` / `armv7`（C++ 产物按平台区分，`.e` 与元信息为 `ANY`）
+- **arch**：`ANY` / `x86_64` / `x86` / `aarch64` / `armv7` / `aarch64-bionic` / `armv7-bionic`（C++ 产物按平台区分，`.e` 与元信息为 `ANY`；`*-bionic` 用于 Android/Termux）
 - **kind**：`module.e` / `export.e` / `so` / `meta` / `other`
 
 单文件、可自描述、按平台筛选，无需解压即可读取清单——这是不用 zip 的原因。
@@ -173,6 +198,7 @@ import demo                      # 也可整模块导入，用 demo.hello(...)
 ```bash
 xen install demo.xe            # 全局：$X_HOME（默认 ~/.x）
 xen install demo.xe --local    # 项目本地：./.x
+xen install                    # 无参数：解析清单 deps，从 registry 逐个安装并生成 x.lock.json
 ```
 
 ```
@@ -213,7 +239,32 @@ $X_HOME/
 全部命中才复用，任一变化即重编译。删掉 `_x_/` 目录就强制重编。
 缓存只影响启动耗时，不改变语义。
 
-## 7. 完整工作流
+## 7. registry 源缓存与 `.xgit`
+
+`xen add` 下载的包按 `source_hash` 缓存复用：
+
+```
+$X_HOME/
+└── cache/
+    └── <scope>/
+        └── <name>/
+            ├── 1.2.0-<source_hash 前16位>.xe
+            └── 1.2.0-<...>.xe.meta   # source_hash / sha256 / size / cached_at
+```
+
+命中条件：`.meta` 里的 `source_hash` 与服务端一致，且本地 `.xe` 的 sha256 等于服务端 `sha256`；命中则跳过下载。GitHub 源下载前自动套 `XEN_MIRRORS` 镜像前缀，镜像全失败再回退原站。
+
+项目根目录的 `.xgit/` 是本地版本账本（与 `.git` 对应）：
+
+```
+.xgit/
+├── index.json       # 当前已安装版本：@scope/name → {version, source_hash, op}
+└── history.jsonl    # 逐条追加 add / install / publish 记录
+```
+
+每条记录含 `op`、`package`、`version`、`source_hash`、`at` 以及当时的 `git_head`。`xen add` / `xen install` / `xen publish` 成功后都会写入。
+
+## 8. 完整工作流
 
 ```bash
 # 1. 写模块
@@ -243,7 +294,7 @@ xen run src/main.x
 xen build . -o app
 ```
 
-## 8. 与 npm 的对照
+## 9. 与 npm 的对照
 
 | npm | xen | 说明 |
 |-----|-----|------|
@@ -253,11 +304,15 @@ xen build . -o app
 | `npm run <script>` | `xen <script>` | 无需 `run` 前缀 |
 | `npm pack` | `xen pack build` | 产物为 `.xe` 容器 |
 | `npm install <tgz>` | `xen install <xe>` | 默认全局，`--local` 装项目 |
+| `npm install`（无参） | `xen install` | 解析清单 deps，从 registry 安装并写 `x.lock.json` |
+| `npm i @scope/name` | `xen add @scope/name` | 从 registry 下载，命中源缓存则跳过下载 |
 | `npm i -g` | `xen install`（默认） | `$X_HOME/module/` 全局可 `import` |
+| `npm search` / `npm view` | `xen search` / `xen info` | registry 查询包 / 版本详情 |
+| `npm publish` / `npm unpublish` | `xen publish` / `xen unpublish` | 发 release + 提交 / 删除 registry 版本 |
 | `npx` | `xen <name>` | 全局注册指令由 `xen cmd` 管理 |
 | `node` | `xen run` | 同一二进制 |
 
-## 9. 与注册表的关系
+## 10. 与注册表的关系
 
 包可以携带**初始注册表内容**：应用在 `x.json` 的 `registry` 段声明键值，`xen run` 与
 `xen build .` 都会把它焊进 IR（`IRProgram::registrySeed`）；程序里首次
