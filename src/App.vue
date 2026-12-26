@@ -212,8 +212,8 @@ const downloads = [
                     <span class="w-3 h-3 rounded-full bg-[#B6F34A]"></span>
                   </div>
                   <span class="text-xs font-mono text-slate-400">demo.x — xen</span>
+                  <span class="text-[10px] font-mono px-2 py-0.5 rounded border border-purple-500/30 text-purple-300">JIT ON</span>
                 </div>
-                <span class="text-[10px] font-mono px-2 py-0.5 rounded border border-purple-500/30 text-purple-300">JIT ON</span>
               </div>
 <pre class="p-5 md:p-6 text-[12.5px] md:text-[13px] leading-7 overflow-x-auto m-0"><code><span class="c"># 看着像 Python，跑起来是机器码</span>
 <span class="k">def</span> <span class="f">worker</span>(ch, n):
