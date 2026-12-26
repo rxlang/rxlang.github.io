@@ -161,7 +161,6 @@ Web UI 按 `limit=12` 分页加载，**不一次显示全部**。
       "scope": "rxlang",
       "name": "yaml",
       "description": "YAML 1.2 解析与序列化，流式 API",
-      "svg": "bx-file",
       "tags": ["yaml", "config"],
       "categories": ["config", "parser"],
       "latest": "1.2.3"
@@ -181,7 +180,6 @@ Web UI 按 `limit=12` 分页加载，**不一次显示全部**。
   "scope": "rxlang",
   "name": "yaml",
   "description": "YAML 1.2 解析与序列化，流式 API",
-  "svg": "bx-file",
   "tags": ["yaml", "config"],
   "categories": ["config", "parser"],
   "readme": "# YAML\n\n来自 publish.README.md 的 Markdown 文本，展示页渲染",
@@ -240,7 +238,6 @@ Web UI 按 `limit=12` 分页加载，**不一次显示全部**。
   "name": "yaml",
   "version": "1.2.3",
   "description": "YAML 1.2 解析与序列化，流式 API",
-  "svg": "bx-file",
   "tags": ["yaml", "config"],
   "categories": ["config", "parser"],
   "readme": "# YAML\n\n（可选）取自项目根 publish.README.md，上限 200KB",
@@ -390,7 +387,6 @@ Web UI 用 GitHub / Gitee OAuth **授权码模式**登录；CLI 不走这里，�
 | `GET /v1/me/pkgs` | 当前用户有权限的 scope 下的包列表（含每包版本数、最新时间），供 Web UI「我的包」面板 |
 | `DELETE /v1/pkgs/:scope/:name/:ver` | 删单个版本；需 scope 归属权限（cookie）或匹配 scope 的 XR_TOKEN；**只删 registry 记录，不动 GitHub/Gitee release** |
 | `DELETE /v1/pkgs/:scope/:name` | 删整包（级联删所有版本）；需 scope 归属权限；包不存在 → `404` |
-| `PATCH /v1/pkgs/:scope/:name` | 设置包图标：body `{"svg": "bx-package"}`，`svg` 必须是 `GET /v1/svgs` 列表中的名字；传 `""` 清空恢复默认字母块。需会话 cookie 或匹配 scope 的 XR_TOKEN。只改图标不动 `updated_at`（不影响搜索排序） |
 
 **墓碑（tombstone）与重发冷却**：
 
@@ -404,26 +400,11 @@ Web UI 用 GitHub / Gitee OAuth **授权码模式**登录；CLI 不走这里，�
 > 删除后本地已装的包不受影响（`.xe` 在用户本机），只是无法再从 registry 发现/安装该版本。
 > 如需同时下线二进制，发布者自行删 release 附件——registry 不跨系统操作。
 
-### 4.13 `GET /v1/svgs?q=<kw>&set=<logos|regular|solid>`
-
-获取可选包图标名列表（来源：前端 `boxicons` npm 包 `svg/` 目录，共 1634 个；别名 `/v1/icons`）。
-图标 SVG 本体由 WebUI 直接引用前端 `boxicons` 依赖渲染，API 只负责提供可校验的名字清单。
-
-- `q`：可选搜索词，匹配图标名子串（可带或不带 `bx-` 前缀），内置常用中文词/俗称别名（如 `网络`、`锁`、`cpu`）；
-- `set`：可选集合过滤，`logos`（`bxl-*`）、`regular`（`bx-*`）、`solid`（`bxs-*`）。
-
-```json
-{ "source": "boxicons", "total": 1, "items": ["bxl-github"] }
-```
-
----
-
 ### 4.9 错误码
 
 | HTTP | code | 含义 |
 |------|------|------|
 | 400 | `invalid_identifier` | scope/name/version 非法 |
-| 400 | `invalid_svg` | `svg` 图标名不在可选列表中（需从 `GET /v1/svgs` 返回的名字里挑） |
 | 400 | `url_not_allowed` | tarball URL 域名不在允许范围（§8.2） |
 | 400 | `invalid_sha256` | 摘要格式错误（需 64 位 hex） |
 | 400 | `invalid_provider` | OAuth provider 不支持（仅 github/gitee） |
