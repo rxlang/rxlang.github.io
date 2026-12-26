@@ -8,6 +8,7 @@ import cpp from 'highlight.js/lib/languages/cpp'
 import python from 'highlight.js/lib/languages/python'
 import SiteHeader from './components/SiteHeader.vue'
 import SiteFooter from './components/SiteFooter.vue'
+import AuroraBg from './components/AuroraBg.vue'
 
 hljs.registerLanguage('bash', bash)
 hljs.registerLanguage('json', json)
@@ -62,18 +63,19 @@ watch(rendered, () => nextTick(() => {
 </script>
 
 <template>
+  <AuroraBg />
   <SiteHeader active="registry" />
 
   <!-- 文档头 -->
   <header class="doc-hero">
     <div class="wrap">
       <a :href="REGISTRY" target="_blank" rel="noopener" class="badge">
-        <span class="dot"></span> registry 协议 1.0 <i class="bx bx-chevron-right"></i>
+        <span class="dot pulse-dot"></span> registry 协议 1.0 <i class="bx bx-chevron-right"></i>
       </a>
-      <h1>xen Registry 协议</h1>
-      <p>包元信息契约、鉴权、发布流程与 CLI 子命令的权威参考。客户端与服务端按此实现即可互操作。</p>
+      <h1>包源接口，<span class="grad-text">一页讲完</span></h1>
+      <p>没有黑盒。搜索、元数据、token 鉴权、发布与限流规则全在这——想自己写个客户端或者搭个镜像，照着抄就能跑。</p>
       <div class="quick">
-        <a :href="REGISTRY" target="_blank" rel="noopener" class="btn-primary"><i class="bx bx-layout-dashboard"></i> 打开 Registry</a>
+        <a :href="REGISTRY" target="_blank" rel="noopener" class="btn-primary"><i class="bx bx-layout-dashboard"></i> 去逛包仓库</a>
         <a :href="API + '/v1/meta'" target="_blank" rel="noopener" class="btn-secondary"><i class="bx bx-plug"></i> 查看 API meta</a>
         <a :href="GITHUB" target="_blank" rel="noopener" class="btn-secondary"><i class="bx bx-github"></i> 源码</a>
       </div>
@@ -97,7 +99,7 @@ watch(rendered, () => nextTick(() => {
 
     <!-- 正文 -->
     <main class="doc-main">
-      <article class="md-body" v-html="rendered"></article>
+      <article class="md-body card-surface !p-5 sm:!p-8 md:!p-10" v-html="rendered"></article>
       <div class="doc-bottom">
         <a :href="REGISTRY" target="_blank" rel="noopener"><i class="bx bx-package"></i> 前往 registry 浏览与发布</a>
         <a href="/docs/"><i class="bx bx-book-open"></i> x-lang 语言文档</a>
@@ -110,8 +112,7 @@ watch(rendered, () => nextTick(() => {
 
 <style scoped>
 .doc-hero {
-  padding: 4rem 0 3rem; border-bottom: 1px solid var(--borderColor-default);
-  background: radial-gradient(60% 120% at 80% 0%, var(--bgColor-accent-muted), transparent 60%);
+  padding: 4.5rem 0 3.2rem;
 }
 .badge {
   display: inline-flex; align-items: center; gap: .5rem; padding: .3rem .8rem;
@@ -130,7 +131,7 @@ watch(rendered, () => nextTick(() => {
 .toc { display: none; }
 @media (min-width: 960px) {
   .toc {
-    display: block; position: sticky; top: 5rem; align-self: start;
+    display: block; position: sticky; top: 5.5rem; align-self: start;
     max-height: calc(100vh - 7rem); overflow-y: auto; padding-right: 1rem;
   }
 }

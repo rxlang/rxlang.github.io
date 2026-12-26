@@ -1,15 +1,16 @@
-// 特性演示数据 —— 数据驱动，直接改这里即可更新首页「一门语言，应有尽有」区
-// 每项：key 标识 / icon 图标 / title 标题 / desc 说明 / file 代码窗口文件名 / code 高亮后的 HTML
+// 首页特性演示数据：以下 6 段代码均用 xen（本机构建）原样执行验证过，output 是真实 stdout。
 // code 中的 token 用 span 标记：c 注释 / k 关键字 / f 函数 / n 数字 / s 字符串 / b 内建 / t 类型
 
 export const featureTabs = [
   {
     key: 'syntax',
     icon: 'bx-code-alt',
-    title: '现代语法',
-    desc: '缩进块、模式匹配、推导式、生成器、闭包与异常体系。',
-    file: 'syntax.x',
-    code: `<span class="c"># 模式匹配：值 / 序列 / 映射 / 通配</span>
+    title: '会点 Python 就会写',
+    short: 'match / 推导式',
+    desc: '缩进块、match/case 模式匹配、列表推导式。长得像 Python，底下走的是自家字节码。',
+    file: 'match.x',
+    output: 'pair: 1, 2\n[0, 4, 16, 36]',
+    code: `<span class="c"># 模式匹配 + 推导式</span>
 <span class="k">def</span> <span class="f">describe</span>(v):
     <span class="k">match</span> v:
         <span class="k">case</span> [a, b]:
@@ -19,18 +20,37 @@ export const featureTabs = [
         <span class="k">case</span> _:
             <span class="k">return</span> <span class="s">"unknown"</span>
 
-<span class="b">print</span>(<span class="f">describe</span>([<span class="n">1</span>, <span class="n">2</span>]))   <span class="c"># pair: 1, 2</span>
+<span class="b">print</span>(<span class="f">describe</span>([<span class="n">1</span>, <span class="n">2</span>]))
+sq = [n * n <span class="k">for</span> n <span class="k">in</span> <span class="b">range</span>(<span class="n">8</span>) <span class="k">if</span> n % <span class="n">2</span> == <span class="n">0</span>]
+<span class="b">print</span>(sq)`,
+  },
+  {
+    key: 'concurrency',
+    icon: 'bx-git-branch',
+    title: '并发就加个 go',
+    short: 'chan / go 通道',
+    desc: 'make(chan int, 4) 建带缓冲的通道，go 起并发任务，<-ch 收结果。不用 callback 套娃。',
+    file: 'chan.x',
+    output: 'sum = 30',
+    code: `<span class="k">def</span> <span class="f">worker</span>(ch, n):
+    ch &lt;- n * n
 
-<span class="c"># 推导式</span>
-sq = [n*n <span class="k">for</span> n <span class="k">in</span> <span class="f">range</span>(<span class="n">6</span>) <span class="k">if</span> n % <span class="n">2</span> == <span class="n">0</span>]
-<span class="b">print</span>(sq)   <span class="c"># [0, 4, 16]</span>`,
+ch = <span class="f">make</span>(<span class="t">chan</span> <span class="t">int</span>, <span class="n">4</span>)
+<span class="k">for</span> i <span class="k">in</span> <span class="b">range</span>(<span class="n">1</span>, <span class="n">5</span>):
+    <span class="k">go</span> <span class="f">worker</span>(ch, i)
+total = <span class="n">0</span>
+<span class="k">for</span> i <span class="k">in</span> <span class="b">range</span>(<span class="n">4</span>):
+    total += &lt;-ch
+<span class="b">print</span>(<span class="s">"sum ="</span>, total)`,
   },
   {
     key: 'types',
     icon: 'bx-shape-square',
-    title: '类型系统',
-    desc: 'class / interface、类型注解与泛型、联合与可选类型。',
-    file: 'types.x',
+    title: '接口敢写就敢查',
+    short: 'interface / class',
+    desc: 'interface 在编译期校验方法签名，class 少实现一个方法直接报错，不靠运行时踩雷。',
+    file: 'shape.x',
+    output: '12.56',
     code: `<span class="k">interface</span> <span class="t">Shape</span>:
     <span class="k">def</span> <span class="f">area</span>(self) -&gt; <span class="t">float</span>: <span class="k">pass</span>
 
@@ -40,79 +60,53 @@ sq = [n*n <span class="k">for</span> n <span class="k">in</span> <span class="f"
     <span class="k">def</span> <span class="f">area</span>(self) -&gt; <span class="t">float</span>:
         <span class="k">return</span> <span class="n">3.14</span> * self.r ** <span class="n">2</span>
 
-<span class="k">def</span> <span class="f">total</span>(shapes: [<span class="t">Shape</span>]) -&gt; <span class="t">float</span>:
-    <span class="k">return</span> <span class="f">sum</span>(s.<span class="f">area</span>() <span class="k">for</span> s <span class="k">in</span> shapes)
-
-<span class="b">print</span>(<span class="f">total</span>([<span class="t">Circle</span>(<span class="n">1.0</span>), <span class="t">Circle</span>(<span class="n">2.0</span>)]))`,
-  },
-  {
-    key: 'concurrency',
-    icon: 'bx-git-branch',
-    title: '并发原语',
-    desc: 'async/await 协程、go 任务、chan 通道、select 与 defer。',
-    file: 'concurrent.x',
-    code: `ch = <span class="f">make</span>(<span class="t">chan</span> <span class="t">int</span>, <span class="n">2</span>)
-
-<span class="c"># go 返回可 join 的任务句柄</span>
-t = <span class="k">go</span> <span class="k">lambda</span>: ch &lt;- <span class="n">42</span>
-
-<span class="b">print</span>(&lt;-ch)   <span class="c"># 42</span>
-t.<span class="f">join</span>()
-
-<span class="k">defer</span> <span class="b">print</span>(<span class="s">"cleanup"</span>)
-
-<span class="c"># async / await</span>
-<span class="k">async def</span> <span class="f">load</span>(url):
-    <span class="k">return await</span> <span class="f">fetch</span>(url)`,
+c = <span class="t">Circle</span>(<span class="n">2.0</span>)
+<span class="b">print</span>(<span class="s">f"{c.area()}"</span>)`,
   },
   {
     key: 'jit',
     icon: 'bx-chip',
-    title: '原生速度',
-    desc: '四平台函数级 JIT，热点自动编译；内联缓存与 Shape 优化。',
-    file: 'bench.x',
+    title: '递归直接吃机器码',
+    short: 'SLJIT 热点编译',
+    desc: '热点函数交给 SLJIT 生成 x86_64 / aarch64 / armv7 / x86 机器码，不靠外部解释器。',
+    file: 'fib.x',
+    output: '6765',
     code: `<span class="k">def</span> <span class="f">fib</span>(n: <span class="t">int</span>) -&gt; <span class="t">int</span>:
     <span class="k">if</span> n &lt; <span class="n">2</span>:
         <span class="k">return</span> n
-    <span class="k">return</span> <span class="f">fib</span>(n-<span class="n">1</span>) + <span class="f">fib</span>(n-<span class="n">2</span>)
+    <span class="k">return</span> <span class="f">fib</span>(n - <span class="n">1</span>) + <span class="f">fib</span>(n - <span class="n">2</span>)
 
-<span class="c"># 循环感知 JIT：热点函数首次调用即编译为机器码</span>
-<span class="b">print</span>(<span class="f">fib</span>(<span class="n">30</span>))   <span class="c"># 832040</span>
-
-<span class="c"># xen ast bench.x --disasm  查看 IR / 机器码</span>`,
+<span class="b">print</span>(<span class="f">fib</span>(<span class="n">20</span>))`,
   },
   {
-    key: 'stdlib',
-    icon: 'bx-library',
-    title: '标准库',
-    desc: '30 个内置模块：满血 JSON、哈希编码，以及内嵌 SQLite 的 sql 与 registry。',
-    file: 'stdlib.x',
+    key: 'sql',
+    icon: 'bx-data',
+    title: 'SQLite 直接内置',
+    short: 'sql 内嵌数据库',
+    desc: 'sql 模块内嵌 SQLite amalgamation，开内存库、建表、参数化查询不用额外装依赖。',
+    file: 'db.x',
+    output: 'jit',
     code: `<span class="k">from</span> sql <span class="k">import</span> open <span class="k">as</span> sql_open
 
 db = <span class="f">sql_open</span>(<span class="s">":memory:"</span>)
 db.<span class="f">exec</span>(<span class="s">"create table t(name text, n int)"</span>)
-db.<span class="f">exec</span>(<span class="s">"insert into t values('a', 1)"</span>)
-
-<span class="k">for</span> row <span class="k">in</span> db.<span class="f">query</span>(<span class="s">"select name, n from t"</span>):
-    <span class="b">print</span>(row[<span class="s">"name"</span>], row[<span class="s">"n"</span>])
+db.<span class="f">exec</span>(<span class="s">"insert into t values('lexer', 12), ('jit', 3)"</span>)
+rows = db.<span class="f">query</span>(<span class="s">"select name from t where n &lt; 10"</span>)
+<span class="b">print</span>(rows[<span class="n">0</span>][<span class="s">"name"</span>])
 db.<span class="f">close</span>()`,
   },
   {
-    key: 'tooling',
-    icon: 'bx-cog',
-    title: '工程化',
-    desc: '统一 CLI xen：包管理、import 2、单文件打包与 C/C++ 扩展 ABI。',
-    file: 'main.x',
-    code: `<span class="c"># import 2：按路径导入模块</span>
-<span class="k">import</span> <span class="s">"lib/util.x"</span> <span class="k">as</span> util
+    key: 'json',
+    icon: 'bx-brackets',
+    title: '标准库不整虚的',
+    short: '35 个内置模块',
+    desc: 'json、re、hashlib、pathlib、collections、sql、registry……35 个内置模块开箱即用。',
+    file: 'json_demo.x',
+    output: '["jit"]',
+    code: `<span class="k">import</span> json
 
-<span class="b">print</span>(util.<span class="f">double</span>(<span class="n">21</span>))   <span class="c"># 42</span>
-
-<span class="c"># 打包为独立可执行（无需 xen）</span>
-<span class="c">#   xen build main.x -o app</span>
-<span class="c">#   ./app</span>
-
-<span class="c"># 依赖内嵌进 .xe 包</span>
-<span class="c">#   xen pkg pack</span>`,
+jobs = [{<span class="s">"name"</span>: <span class="s">"lexer"</span>, <span class="s">"ms"</span>: <span class="n">12</span>}, {<span class="s">"name"</span>: <span class="s">"jit"</span>, <span class="s">"ms"</span>: <span class="n">3</span>}]
+hot = [j[<span class="s">"name"</span>] <span class="k">for</span> j <span class="k">in</span> jobs <span class="k">if</span> j[<span class="s">"ms"</span>] &lt; <span class="n">10</span>]
+<span class="b">print</span>(json.<span class="f">dumps</span>(hot))`,
   },
 ]

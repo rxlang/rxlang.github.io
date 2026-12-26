@@ -9,6 +9,7 @@ import cpp from 'highlight.js/lib/languages/cpp'
 import javascript from 'highlight.js/lib/languages/javascript'
 import SiteHeader from './components/SiteHeader.vue'
 import SiteFooter from './components/SiteFooter.vue'
+import AuroraBg from './components/AuroraBg.vue'
 
 // 注册高亮语言（按需，控制体积）
 hljs.registerLanguage('python', python)
@@ -76,9 +77,11 @@ const results = computed(() => {
 const currentDoc = computed(() => byId[currentId.value] || docs[0])
 const renderedHtml = computed(() => {
   const html = md.render(currentDoc.value.content)
-  // 标题加锚点
-  return html.replace(/<h([23]) id="([^"]+)">/g, (_, n, id) =>
-    `<h${n} id="${id}"><a class="anchor" href="#${id}">#</a>`)
+  let i = 0
+  return html.replace(/<h([23])>([\s\S]*?)<\/h\1>/g, (_, n, inner) => {
+    const id = `sec-${i++}`
+    return `<h${n} id="${id}">${inner}<a class="anchor" href="#${id}" aria-label="本小节锚点">#</a></h${n}>`
+  })
 })
 
 function navigate(id, closeSidebar = true) {
@@ -138,33 +141,32 @@ watch(currentId, () => nextTick(() => {
 </script>
 
 <template>
+  <AuroraBg />
   <SiteHeader active="docs" />
 
   <div class="wrap flex gap-8 py-8 items-start">
-    <!-- 侧边栏 -->
-    <aside class="hidden lg:block w-64 shrink-0 sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pr-2">
-      <div class="mb-4 relative">
-        <i class="bx bx-search absolute left-3 top-2.5 text-muted"></i>
-        <input v-model="query" type="text" placeholder="搜索文档…"
-          class="w-full pl-9 pr-3 py-2 rounded-lg text-sm bg-transparent text-fg outline-none"
-          style="border:1px solid var(--borderColor-default)" />
-        <div v-if="results.length" class="absolute z-20 left-0 right-0 top-full mt-1 rounded-lg overflow-y-auto shadow-floating"
-          style="background:var(--bgColor-default);border:1px solid var(--borderColor-default);max-height:min(420px,60vh)">
+    <!-- 桌面侧边栏 -->
+    <aside class="hidden lg:block w-64 shrink-0 sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pr-2 doc-aside">
+      <div class="mb-5 relative">
+        <i class="bx bx-search absolute left-3.5 top-3 text-muted"></i>
+        <input v-model="query" type="text" placeholder="搜文档，比如 JIT / socket…"
+          class="w-full pl-10 pr-3 py-2.5 rounded-xl text-sm bg-surface text-fg outline-none border border-line focus:border-purple-400 transition-colors" />
+        <div v-if="results.length" class="absolute z-30 left-0 right-0 top-full mt-2 rounded-xl overflow-y-auto shadow-floating doc-pop"
+          style="max-height:min(420px,60vh)">
           <button v-for="r in results" :key="r.id" @click="navigate(r.id)"
-            class="block w-full text-left px-3 py-2 text-sm hover:bg-surface text-fg">
-            <span class="block font-medium">{{ r.title }}</span>
-            <span class="block text-muted text-xs">{{ r.id }}</span>
+            class="block w-full text-left px-3.5 py-2.5 text-sm hover:bg-accent-muted text-fg bg-transparent border-0 cursor-pointer border-b border-line">
+            <span class="block font-semibold">{{ r.title }}</span>
+            <span class="block text-muted text-xs font-mono mt-0.5">{{ r.id }}</span>
           </button>
         </div>
       </div>
 
       <nav class="text-sm space-y-5">
         <div v-for="g in grouped" :key="g.label">
-          <div class="text-muted text-xs font-bold uppercase tracking-wide mb-2 px-2">{{ g.label }}</div>
+          <div class="text-muted text-[11px] font-mono font-bold uppercase tracking-widest mb-2 px-2">{{ g.label }}</div>
           <button v-for="d in g.items" :key="d.id" @click="navigate(d.id)"
-            class="block w-full text-left px-2 py-1.5 rounded-md transition-colors"
-            :class="currentId === d.id ? 'text-link font-semibold' : 'text-muted hover:text-fg'"
-            :style="currentId === d.id ? 'background:var(--bgColor-accent-muted)' : ''">
+            class="block w-full text-left px-3 py-1.5 rounded-lg transition-all bg-transparent border-0 cursor-pointer"
+            :class="currentId === d.id ? 'text-link font-bold bg-accent-muted' : 'text-muted hover:text-fg hover:bg-white/5'">
             {{ d.title }}
           </button>
         </div>
@@ -173,55 +175,57 @@ watch(currentId, () => nextTick(() => {
 
     <!-- 正文 -->
     <main class="flex-1 min-w-0 pb-16">
-      <div class="flex items-center gap-2 mb-6 lg:hidden">
-        <button @click="sidebarOpen = !sidebarOpen" class="btn-secondary !py-1.5 !px-3 text-sm">
-          <i class="bx bx-list-ul"></i> 目录
+      <div class="flex items-center gap-3 mb-4 lg:hidden">
+        <button @click="sidebarOpen = !sidebarOpen" class="btn-secondary !py-2 !px-3.5 text-xs">
+          <i class="bx bx-list-ul"></i> 目录 / 搜索
         </button>
-        <span class="text-muted text-sm">{{ currentDoc.title }}</span>
+        <span class="text-muted text-xs truncate">{{ currentDoc.title }}</span>
       </div>
 
-      <div v-if="sidebarOpen" class="lg:hidden mb-6 p-4 rounded-lg"
-        style="background:var(--bgColor-muted);border:1px solid var(--borderColor-default)">
+      <div v-if="sidebarOpen" class="lg:hidden mb-5 p-4 rounded-2xl card-surface !p-4">
         <div class="relative mb-3">
           <i class="bx bx-search absolute left-3 top-2.5 text-muted"></i>
           <input v-model="query" type="text" placeholder="搜索文档…"
-            class="w-full pl-9 pr-3 py-2 rounded-lg text-sm bg-transparent text-fg outline-none"
-            style="border:1px solid var(--borderColor-default)" />
+            class="w-full pl-9 pr-3 py-2 rounded-lg text-sm bg-inset text-fg outline-none border border-line" />
         </div>
-
-        <!-- 有搜索词时展示结果 -->
         <div v-if="query.trim()" class="max-h-72 overflow-y-auto">
-          <div class="text-muted text-xs font-bold uppercase mb-2 px-1">搜索结果 · {{ results.length }} 篇</div>
+          <div class="text-muted text-xs font-mono uppercase mb-2 px-1">匹配 {{ results.length }} 篇</div>
           <button v-for="r in results" :key="r.id" @click="navigate(r.id)"
-            class="block w-full text-left px-2 py-2 rounded-md text-sm hover:bg-surface text-fg">
-            <span class="block font-medium">{{ r.title }}</span>
-            <span class="block text-muted text-xs">{{ r.id }}</span>
+            class="block w-full text-left px-2 py-2 rounded-md text-sm text-fg bg-transparent border-0 cursor-pointer">
+            <span class="block font-semibold">{{ r.title }}</span>
+            <span class="block text-muted text-xs font-mono">{{ r.id }}</span>
           </button>
-          <p v-if="!results.length" class="text-muted text-sm px-2 py-3">没有匹配的文档</p>
+          <p v-if="!results.length" class="text-muted text-sm px-2 py-3">没搜到，换个词试试？</p>
         </div>
-
-        <!-- 无搜索词时展示目录 -->
         <div v-else class="max-h-72 overflow-y-auto">
           <div v-for="g in grouped" :key="g.label" class="mb-3">
-            <div class="text-muted text-xs font-bold uppercase mb-1">{{ g.label }}</div>
+            <div class="text-muted text-[11px] font-mono font-bold uppercase mb-1">{{ g.label }}</div>
             <button v-for="d in g.items" :key="d.id" @click="navigate(d.id)"
-              class="block w-full text-left px-2 py-1 text-sm"
-              :class="currentId === d.id ? 'text-link font-semibold' : 'text-muted'">{{ d.title }}</button>
+              class="block w-full text-left px-2 py-1 text-sm bg-transparent border-0 cursor-pointer"
+              :class="currentId === d.id ? 'text-link font-bold' : 'text-muted'">{{ d.title }}</button>
           </div>
         </div>
       </div>
 
-      <div class="text-xs text-muted mb-4 font-mono">docs / {{ currentDoc.id }}.md</div>
-      <article class="md-body" v-html="renderedHtml"></article>
+      <div class="flex items-center justify-between text-xs text-muted mb-3 font-mono px-1">
+        <span>docs/{{ currentDoc.id }}.md</span>
+        <span class="hidden sm:inline">x-lang docs · MIT</span>
+      </div>
+      <article class="md-body card-surface !p-5 sm:!p-8 md:!p-10" v-html="renderedHtml"></article>
 
-      <div class="mt-12 pt-6 border-t border-line flex flex-wrap gap-3 text-sm">
-        <a href="https://github.com/rxlang/x-lang/tree/master/docs" target="_blank" rel="noopener" class="inline-flex items-center gap-1">
-          <i class="bx bx-edit"></i> 在 GitHub 上编辑
+      <div class="mt-6 flex flex-wrap gap-3 text-xs">
+        <a href="https://github.com/rxlang/x-lang/tree/master/docs" target="_blank" rel="noopener" class="btn-secondary !py-2 !px-3.5">
+          <i class="bx bx-edit"></i> 文档写错了？去改
         </a>
-        <a href="/fqa/" class="inline-flex items-center gap-1"><i class="bx bx-help-circle"></i> 常见问题</a>
+        <a href="/fqa/" class="btn-secondary !py-2 !px-3.5"><i class="bx bx-help-circle"></i> 问题与边界</a>
       </div>
     </main>
   </div>
 
   <SiteFooter />
 </template>
+
+<style scoped>
+.doc-pop { background: var(--glass-strong); border: 1px solid var(--borderColor-default); backdrop-filter: blur(20px); }
+.doc-aside::-webkit-scrollbar { width: 5px; }
+</style>
