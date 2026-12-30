@@ -150,7 +150,7 @@ watch(currentId, () => nextTick(() => {
       <div class="mb-5 relative">
         <i class="bx bx-search absolute left-3.5 top-3 text-muted"></i>
         <input v-model="query" type="text" placeholder="搜文档，比如 JIT / socket…"
-          class="w-full pl-10 pr-3 py-2.5 rounded-xl text-sm bg-surface text-fg outline-none border border-line focus:border-purple-400 transition-colors" />
+          class="w-full pl-10 pr-3 py-2.5 rounded-xl text-sm bg-surface text-fg outline-none border border-line focus:border-cyan-400 transition-colors" />
         <div v-if="results.length" class="absolute z-30 left-0 right-0 top-full mt-2 rounded-xl overflow-y-auto shadow-floating doc-pop"
           style="max-height:min(420px,60vh)">
           <button v-for="r in results" :key="r.id" @click="navigate(r.id)"
@@ -195,7 +195,7 @@ watch(currentId, () => nextTick(() => {
             <span class="block font-semibold">{{ r.title }}</span>
             <span class="block text-muted text-xs font-mono">{{ r.id }}</span>
           </button>
-          <p v-if="!results.length" class="text-muted text-sm px-2 py-3">没搜到，换个词试试？</p>
+          <p v-if="!results.length" class="text-muted text-sm px-2 py-3">无匹配条目。</p>
         </div>
         <div v-else class="max-h-72 overflow-y-auto">
           <div v-for="g in grouped" :key="g.label" class="mb-3">
@@ -215,7 +215,7 @@ watch(currentId, () => nextTick(() => {
 
       <div class="mt-6 flex flex-wrap gap-3 text-xs">
         <a href="https://github.com/rxlang/x-lang/tree/master/docs" target="_blank" rel="noopener" class="btn-secondary !py-2 !px-3.5">
-          <i class="bx bx-edit"></i> 文档写错了？去改
+          <i class="bx bx-edit"></i> 在 GitHub 编辑文档
         </a>
         <a href="/fqa/" class="btn-secondary !py-2 !px-3.5"><i class="bx bx-help-circle"></i> 问题与边界</a>
       </div>

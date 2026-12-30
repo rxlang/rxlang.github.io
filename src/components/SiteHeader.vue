@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref } from 'vue'
 import ThemeToggle from './ThemeToggle.vue'
 
 defineProps({
@@ -7,7 +7,6 @@ defineProps({
 })
 
 const menuOpen = ref(false)
-const daysAlive = computed(() => Math.max(1, Math.floor((Date.now() - Date.UTC(2026, 11, 8)) / 86400000)))
 
 const links = [
   { key: 'home', label: '首页', href: '/' },
@@ -24,7 +23,7 @@ const links = [
       <a href="/" class="logo-link flex items-center gap-2.5 font-black text-lg text-fg no-underline hover:no-underline shrink-0">
         <img src="/assets/logo-512.png" alt="x-lang logo" class="logo-img w-8 h-8 rounded-lg" />
         <span class="tracking-tight">x-lang</span>
-        <span class="hidden sm:inline-block text-[10px] font-mono font-bold px-2 py-0.5 rounded-md day-badge">DAY {{ daysAlive }}</span>
+        <span class="hidden sm:inline-block text-[10px] font-mono font-bold px-2 py-0.5 rounded-md day-badge">MIT · 独立实现</span>
       </a>
 
       <div class="hidden md:flex items-center gap-1 text-sm">
@@ -40,7 +39,7 @@ const links = [
       <div class="hidden md:flex items-center gap-2.5">
         <ThemeToggle />
         <a href="/#quickstart" class="btn-primary !py-2 !px-4 text-xs whitespace-nowrap">
-          <i class="bx bx-bolt text-base"></i> 一分钟开跑
+          <i class="bx bx-download text-base"></i> 获取 xen
         </a>
       </div>
 
@@ -67,7 +66,7 @@ const links = [
           @click="menuOpen = false"
         >{{ l.label }}</a>
         <a href="/#quickstart" class="py-2.5 text-link no-underline font-bold" @click="menuOpen = false">
-          <i class="bx bx-bolt mr-1"></i> 一分钟开跑
+          <i class="bx bx-download mr-1"></i> 获取 xen
         </a>
       </div>
     </Transition>
@@ -76,7 +75,7 @@ const links = [
 
 <style scoped>
 .logo-img { transition: transform .4s cubic-bezier(.22,1,.36,1), box-shadow .3s; }
-.logo-link:hover .logo-img { transform: rotate(-10deg) scale(1.08); box-shadow: 0 0 22px rgba(139,92,246,.5); }
+.logo-link:hover .logo-img { transform: rotate(-8deg) scale(1.06); box-shadow: 0 0 18px rgba(34,211,238,.4); }
 .day-badge {
   color: var(--fgColor-success);
   background: var(--bgColor-success-muted);

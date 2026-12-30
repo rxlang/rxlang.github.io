@@ -52,22 +52,22 @@ export default {
     themes: [
       {
         'primer-dark': {
-          primary: '#8B5CF6', 'primary-content': '#ffffff',
-          secondary: '#22D3EE', 'secondary-content': '#04111A',
-          accent: '#B6F34A', 'accent-content': '#04111A',
-          neutral: '#131B36', 'neutral-content': '#F2F5FF',
-          'base-100': '#070A14', 'base-200': '#0E1428', 'base-300': '#131B36', 'base-content': '#F2F5FF',
+          primary: '#22D3EE', 'primary-content': '#04100C',
+          secondary: '#B6F34A', 'secondary-content': '#04100C',
+          accent: '#FB923C', 'accent-content': '#05070B',
+          neutral: '#101620', 'neutral-content': '#EAF0F6',
+          'base-100': '#05070B', 'base-200': '#0A0E15', 'base-300': '#101620', 'base-content': '#EAF0F6',
           info: '#22D3EE', success: '#84CC16', warning: '#FBBF24', error: '#FB7185',
         },
       },
       {
         'primer-light': {
-          primary: '#7C3AED', 'primary-content': '#ffffff',
-          secondary: '#0891B2', 'secondary-content': '#ffffff',
-          accent: '#65A30D', 'accent-content': '#ffffff',
-          neutral: '#EEF0FF', 'neutral-content': '#0B1130',
-          'base-100': '#F6F7FF', 'base-200': '#EEF0FF', 'base-300': '#E2E6FF', 'base-content': '#0B1130',
-          info: '#0284C7', success: '#65A30D', warning: '#D97706', error: '#E11D48',
+          primary: '#0891B2', 'primary-content': '#ffffff',
+          secondary: '#4D7C0F', 'secondary-content': '#ffffff',
+          accent: '#C2410C', 'accent-content': '#ffffff',
+          neutral: '#EDF1F5', 'neutral-content': '#0F172A',
+          'base-100': '#F6F8FA', 'base-200': '#EDF1F5', 'base-300': '#E9EEF3', 'base-content': '#0F172A',
+          info: '#0284C7', success: '#4D7C0F', warning: '#B45309', error: '#E11D48',
         },
       },
     ],

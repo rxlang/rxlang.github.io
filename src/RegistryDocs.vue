@@ -72,8 +72,8 @@ watch(rendered, () => nextTick(() => {
       <a :href="REGISTRY" target="_blank" rel="noopener" class="badge">
         <span class="dot pulse-dot"></span> registry 协议 1.0 <i class="bx bx-chevron-right"></i>
       </a>
-      <h1>包源接口，<span class="grad-text">一页讲完</span></h1>
-      <p>没有黑盒。搜索、元数据、token 鉴权、发布与限流规则全在这——想自己写个客户端或者搭个镜像，照着抄就能跑。</p>
+      <h1>包源接口<span class="grad-text">规范</span></h1>
+      <p>搜索、元数据、token 鉴权、发布与限流规则完整列明，可据此实现第三方客户端或镜像服务。</p>
       <div class="quick">
         <a :href="REGISTRY" target="_blank" rel="noopener" class="btn-primary"><i class="bx bx-layout-dashboard"></i> 去逛包仓库</a>
         <a :href="API + '/v1/meta'" target="_blank" rel="noopener" class="btn-secondary"><i class="bx bx-plug"></i> 查看 API meta</a>

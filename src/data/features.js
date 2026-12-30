@@ -5,9 +5,9 @@ export const featureTabs = [
   {
     key: 'syntax',
     icon: 'bx-code-alt',
-    title: '会点 Python 就会写',
+    title: '缩进块与模式匹配',
     short: 'match / 推导式',
-    desc: '缩进块、match/case 模式匹配、列表推导式。长得像 Python，底下走的是自家字节码。',
+    desc: '缩进块、match/case 模式匹配与列表推导式；解析、字节码与对象模型均为 x-lang 自有实现。',
     file: 'match.x',
     output: 'pair: 1, 2\n[0, 4, 16, 36]',
     code: `<span class="c"># 模式匹配 + 推导式</span>
@@ -27,9 +27,9 @@ sq = [n * n <span class="k">for</span> n <span class="k">in</span> <span class="
   {
     key: 'concurrency',
     icon: 'bx-git-branch',
-    title: '并发就加个 go',
-    short: 'chan / go 通道',
-    desc: 'make(chan int, 4) 建带缓冲的通道，go 起并发任务，<-ch 收结果。不用 callback 套娃。',
+    title: '内建通道并发',
+    short: 'chan / go',
+    desc: 'make(chan int, 4) 建立带缓冲通道，go 启动并发任务，<-ch 接收；原语内建于运行时，无需第三方库。',
     file: 'chan.x',
     output: 'sum = 30',
     code: `<span class="k">def</span> <span class="f">worker</span>(ch, n):
@@ -46,9 +46,9 @@ total = <span class="n">0</span>
   {
     key: 'types',
     icon: 'bx-shape-square',
-    title: '接口敢写就敢查',
+    title: '编译期接口校验',
     short: 'interface / class',
-    desc: 'interface 在编译期校验方法签名，class 少实现一个方法直接报错，不靠运行时踩雷。',
+    desc: 'interface 在编译期核对方法签名；实现缺失于编译阶段报错，不留至运行时。',
     file: 'shape.x',
     output: '12.56',
     code: `<span class="k">interface</span> <span class="t">Shape</span>:
@@ -66,9 +66,9 @@ c = <span class="t">Circle</span>(<span class="n">2.0</span>)
   {
     key: 'jit',
     icon: 'bx-chip',
-    title: '递归直接吃机器码',
-    short: 'SLJIT 热点编译',
-    desc: '热点函数交给 SLJIT 生成 x86_64 / aarch64 / armv7 / x86 机器码，不靠外部解释器。',
+    title: '热点函数机器码编译',
+    short: 'SLJIT 后端',
+    desc: '达到阈值的热点函数由 SLJIT 生成 x86_64 / aarch64 / armv7 / x86 机器码，不依赖外部解释器。',
     file: 'fib.x',
     output: '6765',
     code: `<span class="k">def</span> <span class="f">fib</span>(n: <span class="t">int</span>) -&gt; <span class="t">int</span>:
@@ -81,9 +81,9 @@ c = <span class="t">Circle</span>(<span class="n">2.0</span>)
   {
     key: 'sql',
     icon: 'bx-data',
-    title: 'SQLite 直接内置',
-    short: 'sql 内嵌数据库',
-    desc: 'sql 模块内嵌 SQLite amalgamation，开内存库、建表、参数化查询不用额外装依赖。',
+    title: '内嵌 SQLite',
+    short: 'sql 标准库模块',
+    desc: 'sql 模块内置 SQLite amalgamation，内存库、建表与参数化查询无需额外依赖。',
     file: 'db.x',
     output: 'jit',
     code: `<span class="k">from</span> sql <span class="k">import</span> open <span class="k">as</span> sql_open
@@ -98,9 +98,9 @@ db.<span class="f">close</span>()`,
   {
     key: 'json',
     icon: 'bx-brackets',
-    title: '标准库不整虚的',
-    short: '35 个内置模块',
-    desc: 'json、re、hashlib、pathlib、collections、sql、registry……35 个内置模块开箱即用。',
+    title: '内置标准库',
+    short: '35 个模块',
+    desc: 'json、re、hashlib、pathlib、collections、sql 等 35 个模块随 xen 一并交付。',
     file: 'json_demo.x',
     output: '["jit"]',
     code: `<span class="k">import</span> json

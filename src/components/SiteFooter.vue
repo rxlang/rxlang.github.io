@@ -1,7 +1,5 @@
 <script setup>
-import { computed } from 'vue'
 const year = new Date().getFullYear()
-const daysAlive = computed(() => Math.max(1, Math.floor((Date.now() - Date.UTC(2026, 11, 8)) / 86400000)))
 </script>
 
 <template>
@@ -12,10 +10,10 @@ const daysAlive = computed(() => Math.max(1, Math.floor((Date.now() - Date.UTC(2
           <div class="flex items-center gap-2.5 font-black text-xl text-fg mb-3">
             <img src="/assets/logo-512.png" alt="" class="w-8 h-8 rounded-lg" />
             x-lang
-            <span class="text-[10px] font-mono text-success px-2 py-0.5 rounded bg-success-muted">未满月 · 第 {{ daysAlive }} 天</span>
+            <span class="text-[10px] font-mono text-success px-2 py-0.5 rounded bg-success-muted">MIT</span>
           </div>
           <p class="text-muted text-sm leading-relaxed max-w-xs m-0">
-            2026-12-08 写下第一行代码。出生才十几天，正在猛长。MIT 开源，随便用、随便改、欢迎来挑刺。
+            独立实现的缩进式语言与工具链。编译器、虚拟机与 SLJIT 机器码后端随单个 xen 可执行文件交付。
           </p>
         </div>
         <div>
@@ -32,7 +30,7 @@ const daysAlive = computed(() => Math.max(1, Math.floor((Date.now() - Date.UTC(2
           <ul class="list-none p-0 m-0 space-y-2 text-sm">
             <li><a href="https://registry.rtcnnavext.de5.net" target="_blank" rel="noopener" class="text-muted hover:text-link">包仓库 ↗</a></li>
             <li><a href="/registry/" class="text-muted hover:text-link">Registry 协议</a></li>
-            <li><a href="https://github.com/rxlang/socket" target="_blank" rel="noopener" class="text-muted hover:text-link">socket 原生库 ↗</a></li>
+            <li><a href="https://github.com/rxlang/socket" target="_blank" rel="noopener" class="text-muted hover:text-link">socket C++17 源码 ↗</a></li>
             <li><a href="https://github.com/rxlang/x-lang-syntax" target="_blank" rel="noopener" class="text-muted hover:text-link">编辑器高亮插件 ↗</a></li>
           </ul>
         </div>
@@ -41,7 +39,7 @@ const daysAlive = computed(() => Math.max(1, Math.floor((Date.now() - Date.UTC(2
           <ul class="list-none p-0 m-0 space-y-2 text-sm">
             <li><a href="https://github.com/rxlang/x-lang" target="_blank" rel="noopener" class="text-muted hover:text-link">GitHub ↗</a></li>
             <li><a href="https://gitee.com/gitrtcn/x-lang" target="_blank" rel="noopener" class="text-muted hover:text-link">Gitee 镜像 ↗</a></li>
-            <li><a href="https://github.com/rxlang/x-lang/issues" target="_blank" rel="noopener" class="text-muted hover:text-link">提 Issue 喷 bug ↗</a></li>
+            <li><a href="https://github.com/rxlang/x-lang/issues" target="_blank" rel="noopener" class="text-muted hover:text-link">提交 Issue ↗</a></li>
             <li><a href="https://github.com/rxlang/x-lang/blob/master/CHANGELOG.md" target="_blank" rel="noopener" class="text-muted hover:text-link">CHANGELOG ↗</a></li>
           </ul>
         </div>
@@ -51,7 +49,7 @@ const daysAlive = computed(() => Math.max(1, Math.floor((Date.now() - Date.UTC(2
 
       <div class="flex flex-wrap justify-between items-center gap-3 pt-6 border-t border-line text-xs text-muted font-mono">
         <span>© {{ year }} rxlang · MIT License</span>
-        <span>born 2026-12-08 · built with too much coffee</span>
+        <span>first public release 2026-12-08 · independent implementation</span>
       </div>
     </div>
   </footer>
@@ -61,12 +59,12 @@ const daysAlive = computed(() => Math.max(1, Math.floor((Date.now() - Date.UTC(2
 .watermark {
   font-size: clamp(5rem, 20vw, 15rem);
   letter-spacing: -0.06em;
-  background: linear-gradient(180deg, rgba(139,92,246,.28), rgba(34,211,238,.02));
+  background: linear-gradient(180deg, rgba(34,211,238,.14), rgba(182,243,74,.01));
   -webkit-background-clip: text; background-clip: text; color: transparent;
   margin-bottom: -1.2rem;
 }
 [data-color-mode='light'] .watermark {
-  background: linear-gradient(180deg, rgba(124,58,237,.18), rgba(8,145,178,.02));
+  background: linear-gradient(180deg, rgba(8,145,178,.12), rgba(77,124,15,.01));
   -webkit-background-clip: text; background-clip: text;
 }
 </style>

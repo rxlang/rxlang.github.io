@@ -9,56 +9,56 @@ const categories = [
     key: 'start', icon: 'bx-rocket', label: '安装与平台', color: '#22D3EE',
     items: [
       {
-        q: 'x-lang 到底是个啥？就是套壳 Python？',
-        a: `不是套壳。语法借用了 Python 的缩进块和顺手劲儿，但解释器一行 CPython 代码都没用：<code>xen</code> 是我们自己写的编译器 + 虚拟机 + SLJIT JIT，全塞进一个二进制里。保留了 <code>__builtins__</code> 之类的别名降低上手成本，但它从出生起就不依赖 Python 运行时。`,
+        q: 'x-lang 与 Python 是什么关系？',
+        a: `除缩进式块结构与若干关键字形式外，二者没有实现上的继承关系。x-lang 的编译器、字节码虚拟机与 SLJIT 机器码后端均为独立编写，不包含任何 CPython 源码或运行时依赖。为降低阅读成本保留的惯用写法，不意味着语义一致：字符串与二进制数据的处理、对象模型、标准库与包生态均以 <a href="/docs/">x-lang 文档</a> 为准。`,
       },
       {
-        q: '怎么装？要先装一堆依赖吗？',
-        a: `不用，目标机器只要是个能跑 Linux 的环境就行。一条命令下去，自动认架构、校验 sha256，GitHub 拉不动会自动换镜像和 Gitee：
+        q: '安装的前置条件是什么？',
+        a: `目标环境为 Linux 即可。安装脚本自动识别架构、校验 SHA256，并在主源不可用时切换镜像：
 <pre><code># GitHub
 curl -fsSL https://raw.githubusercontent.com/rxlang/x-lang/master/x.install.sh | sh
 
-# 国内免代理直接走 Gitee
+# 国内网络可使用 Gitee 镜像
 curl -fsSL https://gitee.com/gitrtcn/x-lang/raw/master/x.install.sh | sh</code></pre>
-装完二进制在 <code>~/.x/bin/xen</code>（想换地方设 <code>X_HOME</code>），把路径加进 PATH 就能敲 <code>xen</code> 了。`,
+默认安装路径为 <code>~/.x/bin/xen</code>（可通过 <code>X_HOME</code> 指定），将其加入 PATH 后即可调用 <code>xen</code>。`,
       },
       {
-        q: '想升级或回退版本怎么办？',
-        a: `升级敲 <code>xen update</code>。日常玩推荐滚动构建 <a href="https://github.com/rxlang/x-lang/releases/tag/latest" target="_blank" rel="noopener">latest</a>（跟 master 走，最新 JIT 和原生 ABI 2 都在里面）；求稳可以下 <a href="https://github.com/rxlang/x-lang/releases/tag/v1.0.0" target="_blank" rel="noopener">v1.0.0</a> 快照。安装脚本支持 <code>XEN_TAG=v1.0.0</code> 指定版本。`,
+        q: '如何升级或选用固定版本？',
+        a: `执行 <code>xen update</code> 更新。滚动构建 <a href="https://github.com/rxlang/x-lang/releases/tag/latest" target="_blank" rel="noopener">latest</a> 跟随 master 分支；需要固定版本时可选用 <a href="https://github.com/rxlang/x-lang/releases/tag/v1.0.0" target="_blank" rel="noopener">v1.0.0</a> 快照，或在安装时指定 <code>XEN_TAG=v1.0.0</code>。`,
       },
       {
-        q: '支持 Windows 和 macOS 吗？',
-        a: `<b>目前没有官方预编译包，不忽悠你。</b>现在发的 6 个包全是 Linux 系：x86_64、aarch64、armv7、i686（32 位），外加 Termux / Android 用的 aarch64-bionic、armv7-bionic。JIT 覆盖 x86-64 / x86-32 / arm64 / arm32 四种架构。macOS 和 Windows 想用得自己折腾源码构建，踩坑了欢迎来 Issue 里交流。`,
-      },
-    ],
-  },
-  {
-    key: 'truth', icon: 'bx-bulb', label: '实话与边界', color: '#F472B6',
-    items: [
-      {
-        q: '出生才十几天，能拉去公司项目用吗？',
-        a: `<b>核心生产系统先别梭哈。</b>现在最适合拿它写日常小工具、自动化脚本、并发小服务，或者纯粹研究编译器 / VM / JIT。它还没经过大规模生产捶打，包生态也刚开张——你敢用，我们敢修，发现问题直接甩 <a href="https://github.com/rxlang/x-lang/issues" target="_blank" rel="noopener">Issue</a>。`,
-      },
-      {
-        q: '能 pip install numpy / requests 吗？',
-        a: `不能。我们不跑 CPython，自然加载不了 CPython 的 C 扩展轮子，这是硬边界。常见需求有自己的解法：HTTP / WebSocket / FTP 用官方 <code>@rxlang/socket</code>（C++ 原生实现），加解密和 TLS 用 <code>@rxlang/openssl</code>，进程间通信用 <code>@rxlang/fiso</code>，数据库直接上内置 <code>sql</code>（内嵌 SQLite）。别的 C 库想用，就按 ABI 2 写个原生扩展包一层，比纯 Python 还快。`,
-      },
-      {
-        q: '官方包仓库现在有多少货？',
-        a: `刚开张，货架不长，但摆上去的都是能直接跑的硬货：<code>@rxlang/socket</code>、<code>@rxlang/openssl</code>、<code>@rxlang/fiso</code>（这三个纯 C++ 原生库，四个架构全带 CI 测试）、<code>@rxlang/tcc</code>（运行时编 C）和 <code>@rxlang/vapor</code>（终端 UI 引擎）。去 <a href="https://registry.rtcnnavext.de5.net" target="_blank" rel="noopener">包仓库</a> 自己看，也欢迎你来填满它。`,
-      },
-      {
-        q: '标准库有哪些东西？',
-        a: `内置 <b>35 个模块</b>：常用的 <code>sys</code> <code>os</code> <code>math</code> <code>json</code> <code>time</code> <code>random</code> <code>re</code> <code>hashlib</code> <code>base64</code> <code>uuid</code> <code>pathlib</code> <code>collections</code> 都有。两个比较特别的：<code>sql</code> 把 SQLite amalgamation 直接焊了进去；<code>registry</code> 提供一棵带 WAL 持久化的类 Windows 键值树。完整签名看 <a href="/docs/#api/STDLIB">标准库文档</a>。`,
+        q: '是否提供 Windows 与 macOS 预编译包？',
+        a: `目前没有。已发布的六个归档均面向 Linux 系：x86_64、aarch64、armv7、i686（32 位），以及 Termux / Android 使用的 aarch64-bionic 与 armv7-bionic；JIT 后端覆盖 x86-64、x86-32、arm64、armv7 四种架构。其他操作系统需自行从源码构建。`,
       },
     ],
   },
   {
-    key: 'lang', icon: 'bx-code-alt', label: '语法与并发', color: '#A78BFA',
+    key: 'truth', icon: 'bx-bulb', label: '语义与边界', color: '#FB7185',
     items: [
       {
-        q: '并发到底怎么写？给个能跑的',
-        a: `网上不少老示例把 <code>chan()</code> 和 <code>go lambda</code> 乱写一通，跑不起来。下面这段是本机实测跑通的（输出 <code>sum = 30</code>）：
+        q: '是否适用于核心生产系统？',
+        a: `尚未经过大规模、长周期的生产验证。当前适用于独立脚本、命令行工具、并发服务与原生扩展开发；涉及既有 Python 轮子或要求长期稳定性的核心系统，应先作独立评估。发现缺陷时，请附复现步骤与输出提交 <a href="https://github.com/rxlang/x-lang/issues" target="_blank" rel="noopener">Issue</a>。`,
+      },
+      {
+        q: '能否使用 pip 与 CPython C 扩展？',
+        a: `不能。x-lang 不运行 CPython，故无法加载 CPython 的 C 扩展轮子，这是实现层面的硬边界。常见需求由内置模块承担：<code>socket</code>（TCP/UDP/TLS/HTTP/WS/SSE/FTP）、<code>openssl</code>（密码学与 X.509）、<code>fiso</code>（IPC）均已编入 xen 本体；数据库使用内置 <code>sql</code>（内嵌 SQLite）。其余本地库可按扩展 ABI 编写原生模块接入，或直接在 C++ 工程中链接上述三个库的纯 C++17 静态库。`,
+      },
+      {
+        q: '内置模块与官方包现状如何？',
+        a: `随 xen 交付 <b>35 个内置模块</b>，包括 <code>sys</code> <code>os</code> <code>math</code> <code>json</code> <code>time</code> <code>random</code> <code>re</code> <code>hashlib</code> <code>base64</code> <code>uuid</code> <code>pathlib</code> <code>collections</code> <code>sql</code> <code>socket</code> <code>openssl</code> <code>fiso</code> 等；其中 <code>socket</code> / <code>openssl</code> / <code>fiso</code> 直连宿主虚拟机，直接 <code>import</code>，无需 <code>xen add</code>。其他扩展包可通过 <a href="https://registry.rtcnnavext.de5.net" target="_blank" rel="noopener">包仓库</a> 获取与发布。`,
+      },
+      {
+        q: '字符串与二进制数据如何区分？',
+        a: `字符串以 UTF-8 存储，按码点计数；<code>bytearray</code> / <code>bytes</code> 按字节计数。<code>open(path, "rb").read()</code> 与 <code>socket.http_request</code> 的 <code>body</code> 返回 <code>bytearray</code>；<code>open(path, "wb").write(data)</code> 对 <code>bytearray</code> 按原始字节写入，<code>hashlib</code> 与 <code>openssl.hash</code> 同样对原始字节计算摘要。<code>str</code> 与 <code>bytearray</code> 均提供 <code>decode()</code>（<code>str.decode()</code> 为幂等），<code>str.encode()</code> 返回 <code>bytearray</code>。详见 <a href="/docs/#api/TYPES">类型参考</a>。`,
+      },
+    ],
+  },
+  {
+    key: 'lang', icon: 'bx-code-alt', label: '语法与并发', color: '#B6F34A',
+    items: [
+      {
+        q: '并发原语如何书写？',
+        a: `以下片段经本机 xen 执行验证，输出为 <code>sum = 30</code>：
 <pre><code>def worker(ch, n):
     ch <- n * n
 
@@ -70,61 +70,61 @@ total = 0
 for i in range(4):
     total += <-ch
 print("sum =", total)</code></pre>
-除此之外还有 <code>async/await</code> 协程、<code>select</code> 非阻塞收发、<code>defer</code> 和 <code>Lock()</code>。`,
+此外提供 <code>async/await</code> 协程、<code>select</code> 非阻塞收发、<code>defer</code> 与 <code>Lock()</code> 同步原语。`,
       },
       {
-        q: '有类型检查吗，还是全靠运行时炸？',
-        a: `动态语言打底，但加了渐进式类型：<code>class</code> / <code>interface</code> 在编译期校验接口实现，还支持类型注解、泛型、联合与可选类型、枚举和运算符重载。interface 少实现一个方法，编译阶段就给你拦下来，不拖到上线才炸。详见 <a href="/docs/#api/LANGUAGE">语言参考</a>。`,
+        q: '类型系统提供哪些编译期检查？',
+        a: `语言以动态类型为基础，并引入渐进式类型：<code>class</code> / <code>interface</code> 在编译期校验方法签名与实现完整性，另支持类型注解、泛型、联合与可选类型、枚举与运算符重载。接口实现缺失在编译阶段报错，不延后至运行时。详见 <a href="/docs/#api/LANGUAGE">语言参考</a>。`,
       },
       {
-        q: 'f-string 能写 :.2f 保留两位小数吗？',
-        a: `<b>目前不能。</b>实测 <code>f"{c.area():.2f}"</code> 会直接编译报「f-string 表达式后有多余内容」。先写普通插值 <code>f"{x}"</code> 或者提前把数值处理好再拼进去，格式化说明符这个坑我们记下了。`,
+        q: '是否支持 f-string 格式化说明符？',
+        a: `目前不支持形如 <code>f"{x:.2f}"</code> 的格式说明符，编译器会对表达式后的内容报错。可在插值前完成数值格式化，再使用普通插值或字符串拼接。`,
       },
       {
-        q: '异常处理是残废还是全乎的？',
-        a: `全乎的 <code>try/except/finally</code>，带完整 traceback。而且 12 月 24 日那轮优化之后，带异常表的函数也能直接进 JIT 编成机器码了——抛异常（<code>exc</code> 基准）比之前自己快了 2.74 倍，跟 CPython 3.12 比净快 1.81×。`,
-      },
-    ],
-  },
-  {
-    key: 'pkg', icon: 'bx-package', label: '包与扩展', color: '#B6F34A',
-    items: [
-      {
-        q: '装包、打包、发包一条龙怎么走？',
-        a: `装别人的：<code>xen add @rxlang/socket</code>（走 registry 查元数据、多源下载、校验 sha256）。发自己的：先去 <a href="https://registry.rtcnnavext.de5.net/dashboard" target="_blank" rel="noopener">控制台</a> 用 GitHub/Gitee 登录领一个 token，设进 <code>XEN_REGISTRY_TOKEN</code>，然后 <code>xen publish . --scope 你的用户名</code>。纯本地包用 <code>xen pack build .</code> 产出 <code>.xe</code> 再 <code>xen install</code>。`,
-      },
-      {
-        q: 'import 2 是啥？为什么重名直接报错？',
-        a: `import 2 是现在的模块系统，支持导出 function / class / interface / boxing / const。我们故意让导出重名、导入冲突在编译期直接报错，而不是后 import 的把前面的悄悄盖掉——代码出 bug 时能少抓半小时头发。详见 <a href="/docs/#api/PACKAGES">包机制文档</a>。`,
-      },
-      {
-        q: '能打成单个可执行文件，拷给别人直接跑吗？',
-        a: `能。<code>xen build hello.x -o hello</code> 生成独立二进制，对方机器<b>不用装 xen</b>。整个目录用 <code>xen build . -o myapp</code>，会把入口、内嵌包和 IR 一起拼进去。`,
-      },
-      {
-        q: '想用 C++ 写个原生扩展难吗？',
-        a: `有现成脚手架：<code>xen init 名字 --cpp</code> 直接生成 C++ 工程。按扩展 ABI（<code>lax_extension_register</code> 等）编译出 <code>.so</code>，运行时加载或内嵌进二进制都行，还能用 <code>lax_register_command</code> 往 xen 里塞命令。懒得从零写就看刚开源的三个纯 C++ 库：<a href="https://github.com/rxlang/socket" target="_blank" rel="noopener">socket</a>、<a href="https://github.com/rxlang/openssl" target="_blank" rel="noopener">openssl</a>、<a href="https://github.com/rxlang/fiso" target="_blank" rel="noopener">fiso</a>，代码和四架构 CI 随便抄。详见 <a href="/docs/#api/EXTENSION">扩展 ABI 文档</a>。`,
+        q: '异常处理机制是否完整？',
+        a: `提供 <code>try/except/finally</code> 与完整 traceback；包含异常表的函数亦可进入 JIT 编译路径。2026-12-24 的优化后，<code>exc</code> 基准较此前版本提升 2.74 倍，相对 CPython 3.12 的净耗时比为 1.81×。`,
       },
     ],
   },
   {
-    key: 'perf', icon: 'bx-chip', label: '性能与内部', color: '#38BDF8',
+    key: 'pkg', icon: 'bx-package', label: '包与扩展', color: '#38BDF8',
     items: [
       {
-        q: '吹的「比 CPython 快」是真数据还是挑的？',
-        a: `测试方法和每一轮原始数据都写在仓库 <a href="/docs/#PERF">docs/PERF.md</a> 里。2026-12-24 那轮：同机随机交替跑 31 轮取中位数，扣掉各自启动耗时（xen 1.32ms / CPython 3.12 8.24ms），11 个纯 Python 兼容且输出逐字节一致的基准拿 <b>11/11</b>，净耗时几何平均快 <b>2.06×</b>。但也不是每项都碾压——像 <code>arith</code> 0.98×、<code>call</code> 1.00× 基本就是打平，表里同样照实写。`,
+        q: '安装与发布包的流程是什么？',
+        a: `安装：<code>xen add @rxlang/tcc</code>（查询 registry 元数据、多源下载、校验 SHA256）。发布：在 <a href="https://registry.rtcnnavext.de5.net/dashboard" target="_blank" rel="noopener">控制台</a> 通过 GitHub / Gitee 登录取得 token，写入 <code>XEN_REGISTRY_TOKEN</code>，再执行 <code>xen publish . --scope 用户名</code>。纯本地分发可用 <code>xen pack build .</code> 生成 <code>.xe</code> 后由 <code>xen install</code> 安装。`,
       },
       {
-        q: 'JIT 是怎么触发的？',
-        a: `函数级热点探测：跑够次数的函数交给 SLJIT 生成 x86_64 / aarch64 / armv7 / x86 机器码，配合内联缓存（IC）、Shape 和开放寻址优化。JIT 和解释器共用同一套对象模型与异常通道，所以同一份代码开不开 JIT 输出必须一模一样（测试里 <code>--no-jit</code>、默认 JIT、<code>--jit-threshold 1</code> 输出逐字节比对）。`,
+        q: 'import 2 模块系统有哪些约束？',
+        a: `import 2 为当前模块系统，支持导出 function / class / interface / boxing / const。导出重名与导入冲突在编译期直接报错，不允许后加载的声明静默覆盖既有声明。详见 <a href="/docs/#api/PACKAGES">包机制文档</a>。`,
       },
       {
-        q: '_x_/ 目录是干嘛的，能删吗？',
-        a: `能删，那是编译缓存目录，里面放编译后的 <code>.e</code> 文件。按源码路径、修改时间和大小算指纹，命中就跳过重复解析编译。删了下次跑只是重新编一遍，不会丢东西（记得别提交进 git）。`,
+        q: '能否构建为单个可执行文件？',
+        a: `可以。<code>xen build hello.x -o hello</code> 生成独立二进制，目标机器无需安装 xen。构建整个项目使用 <code>xen build . -o myapp</code>，入口、内嵌包与 IR 一并写入产物。`,
       },
       {
-        q: 'IR v4 改了什么？',
-        a: `IR 魔数是 <code>LAXIR\\0</code>、版本号 4，新增了 <code>exports</code>、<code>registrySeed</code>、<code>pkgName/pkgVersion</code> 和 <code>embeddedPkgs</code> 字段。兼容读 v3，遇到更高版本会明确报错而不是硬解出错乱结果。`,
+        q: '如何编写原生扩展？',
+        a: `执行 <code>xen init 名称 --cpp</code> 可生成 C++ 工程脚手架；按扩展 ABI 编译出 <code>.so</code>，可在运行时加载或于构建期内嵌，亦可通过 <code>lax_register_command</code> 注册 xen 命令。作为参考，<a href="https://github.com/rxlang/socket" target="_blank" rel="noopener">socket</a>、<a href="https://github.com/rxlang/openssl" target="_blank" rel="noopener">openssl</a>、<a href="https://github.com/rxlang/fiso" target="_blank" rel="noopener">fiso</a> 三个仓库提供纯 C++17 静态库实现与测试。详见 <a href="/docs/#api/EXTENSION">扩展 ABI 文档</a>。`,
+      },
+    ],
+  },
+  {
+    key: 'perf', icon: 'bx-chip', label: '性能与内部', color: '#FBBF24',
+    items: [
+      {
+        q: '与 CPython 的对照数据如何取得？',
+        a: `测量方法、脚本与逐轮原始数据均载于 <a href="/docs/#PERF">docs/PERF.md</a>。2026-12-24 一轮：同机随机交替 31 轮取中位数，扣除启动耗时（xen 1.32 ms / CPython 3.12 8.24 ms），11 项输出逐字节一致的基准净耗时几何平均速度比为 <b>2.06×</b>；其中 <code>arith</code> 0.98×、<code>call</code> 1.00× 基本持平。对照仅用于量纲比较，不构成生态兼容声明。`,
+      },
+      {
+        q: 'JIT 如何触发，与解释器如何保持一致？',
+        a: `采用函数级热点探测：达到调用阈值的函数交由 SLJIT 生成 x86_64 / aarch64 / armv7 / x86 机器码，配合内联缓存（IC）、Shape 与开放寻址优化。JIT 与解释器共用同一对象模型与异常通道；测试中 <code>--no-jit</code>、默认 JIT 与 <code>--jit-threshold 1</code> 三种执行路径的输出逐字节比对。`,
+      },
+      {
+        q: '_x_/ 目录的用途是什么？',
+        a: `编译缓存目录，存放编译后的 <code>.e</code> 文件。指纹由源码路径、修改时间与文件大小计算，命中则跳过重复解析与编译。删除后仅触发重新编译，不影响源码与构建产物；不应提交至版本控制。`,
+      },
+      {
+        q: 'IR v4 有哪些变更？',
+        a: `魔数为 <code>LAXIR\\0</code>、版本号 4，新增 <code>exports</code>、<code>registrySeed</code>、<code>pkgName/pkgVersion</code> 与 <code>embeddedPkgs</code> 字段。兼容读取 v3；遇到更高版本时明确报错，而非尝试解析未知布局。`,
       },
     ],
   },
@@ -132,16 +132,16 @@ print("sum =", total)</code></pre>
     key: 'more', icon: 'bx-book-open', label: '文档与贡献', color: '#FB923C',
     items: [
       {
-        q: 'api/ 和 Achieve/ 两套文档看哪个？',
-        a: `想调接口看 <code>api/</code>（只写签名、参数、返回值和行为）；想改编译器/VM 源码看 <code>Achieve/</code>（讲数据结构、算法和为什么这么取舍）。同名文件以 API 文档为使用准绳。直接去 <a href="/docs/">文档中心</a>，支持站内全文搜索。`,
+        q: 'api/ 与 Achieve/ 两套文档应如何选用？',
+        a: `调用接口查阅 <code>api/</code>（签名、参数、返回值与行为）；研究编译器与虚拟机实现查阅 <code>Achieve/</code>（数据结构、算法与取舍依据）。同名条目以 API 文档为使用准绳。可前往 <a href="/docs/">文档中心</a> 按全文检索。`,
       },
       {
-        q: '想提代码或报 bug，走什么流程？',
-        a: `先去 <a href="https://github.com/rxlang/x-lang/issues" target="_blank" rel="noopener">GitHub Issues</a> 翻有没有同款问题，没有就直接开。提 PR 前读一眼 <a href="/docs/#CONTRIBUTING">贡献者文档</a>，本地跑 <code>make test</code> 确保全绿。哪怕只是来吐槽一句文案难听也很有用。`,
+        q: '提交代码或缺陷报告的流程是什么？',
+        a: `先在 <a href="https://github.com/rxlang/x-lang/issues" target="_blank" rel="noopener">GitHub Issues</a> 检索是否存在同类问题，无则新建并附复现步骤。提交 PR 前请阅读 <a href="/docs/#CONTRIBUTING">贡献者文档</a>，并在本地执行 <code>make test</code> 确认全部通过。`,
       },
       {
-        q: '许可证是什么？能商用吗？',
-        a: `MIT 许可证。源码、文档、官网全开源，拿去用、改、闭源分发你的产品都行，保留版权声明即可。`,
+        q: '许可证是什么？',
+        a: `MIT 许可证。源码、文档与站点均公开；在保留版权声明的前提下，可用于商业与闭源分发。`,
       },
     ],
   },
@@ -161,13 +161,13 @@ const total = computed(() => categories.reduce((n, c) => n + c.items.length, 0))
   <header class="wrap pt-14 md:pt-20 pb-10">
     <div class="max-w-3xl" data-reveal>
       <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-mono font-semibold mb-5 border border-line bg-accent-muted text-accent">
-        <i class="bx bx-bulb"></i> {{ total }} 条问答 · 不念官腔
+        <i class="bx bx-bulb"></i> {{ total }} 条问答 · 定义与边界
       </span>
       <h1 class="font-black tracking-tight mb-4" style="font-size:clamp(2.4rem,6vw,4.2rem);line-height:1.06">
-        有疑问？<br /><span class="grad-text">先把丑话听明白。</span>
+        常见问题与<br /><span class="grad-text">明确边界</span>
       </h1>
       <p class="text-muted text-base md:text-lg leading-relaxed m-0">
-        能干什么、不能干什么、哪里还没长好，全写在这了。看完还不爽，<a href="https://github.com/rxlang/x-lang/issues" target="_blank" rel="noopener" class="text-link font-semibold">去 GitHub 直接开喷</a>。
+        安装条件、语言语义、标准库构成、性能方法与已知限制。若仍有未覆盖之处，请附复现步骤与输出<a href="https://github.com/rxlang/x-lang/issues" target="_blank" rel="noopener" class="text-link font-semibold">提交 Issue</a>。
       </p>
     </div>
   </header>
@@ -175,7 +175,7 @@ const total = computed(() => categories.reduce((n, c) => n + c.items.length, 0))
   <div class="wrap pb-16">
     <div class="grid lg:grid-cols-[240px_1fr] gap-8 items-start">
       <aside class="hidden lg:block sticky top-24">
-        <div class="text-muted text-xs font-mono font-bold uppercase tracking-widest mb-3 px-3">// 分类直达</div>
+        <div class="text-muted text-xs font-mono font-bold uppercase tracking-widest mb-3 px-3">// 分类索引</div>
         <nav class="flex flex-col gap-1.5 text-sm">
           <a v-for="c in categories" :key="c.key" :href="`#${c.key}`"
             class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl no-underline text-muted hover:text-fg transition-all border border-transparent hover:border-line hover:bg-surface">
@@ -184,9 +184,9 @@ const total = computed(() => categories.reduce((n, c) => n + c.items.length, 0))
           </a>
         </nav>
         <div class="mt-6 p-5 rounded-2xl card-surface !p-5">
-          <div class="font-bold text-fg text-sm mb-1.5">还没找到答案？</div>
-          <p class="text-muted text-xs leading-relaxed mb-3">全文检索所有语言与实现文档。</p>
-          <a href="/docs/" class="text-link text-xs font-semibold no-underline">去文档中心搜 →</a>
+          <div class="font-bold text-fg text-sm mb-1.5">未找到对应条目？</div>
+          <p class="text-muted text-xs leading-relaxed mb-3">可全文检索全部语言与实现文档。</p>
+          <a href="/docs/" class="text-link text-xs font-semibold no-underline">前往文档中心 →</a>
         </div>
       </aside>
 
@@ -203,7 +203,7 @@ const total = computed(() => categories.reduce((n, c) => n + c.items.length, 0))
                 @click="toggle(c.key, i)"
                 :aria-expanded="active[c.key] === i">
                 <span class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 text-xs font-mono font-black"
-                  :style="active[c.key] === i ? `background:${c.color};color:#070A14` : `background:${c.color}22;color:${c.color}`">Q</span>
+                  :style="active[c.key] === i ? `background:${c.color};color:#05070B` : `background:${c.color}22;color:${c.color}`">Q</span>
                 <span class="flex-1" v-html="item.q"></span>
                 <i :class="active[c.key] === i ? 'bx bx-minus' : 'bx bx-plus'" class="text-muted text-xl shrink-0 transition-transform"></i>
               </button>
@@ -216,11 +216,11 @@ const total = computed(() => categories.reduce((n, c) => n + c.items.length, 0))
           </div>
         </section>
 
-        <div class="card-surface spot-card text-center !p-8 md:!p-12 mt-8" style="background:radial-gradient(80% 140% at 50% 0%, rgba(139,92,246,.2), transparent),var(--glass-bg)">
-          <div class="font-black text-2xl text-fg mb-2">没找到你想问的？</div>
-          <p class="text-muted text-sm mb-6">开一个 Issue，不用写八股模板，把报错贴上来就行。</p>
+        <div class="card-surface spot-card text-center !p-8 md:!p-12 mt-8" style="background:radial-gradient(80% 140% at 50% 0%, rgba(34,211,238,.10), transparent),var(--glass-bg)">
+          <div class="font-black text-2xl text-fg mb-2">未找到对应条目？</div>
+          <p class="text-muted text-sm mb-6">请附复现步骤、期望输出与实际输出提交 Issue。</p>
           <a href="https://github.com/rxlang/x-lang/issues" target="_blank" rel="noopener" class="btn-primary !py-3 !px-6">
-            <i class="bx bx-bug"></i> 去 GitHub 提 Issue
+            <i class="bx bx-bug"></i> 提交 Issue
           </a>
         </div>
       </main>
@@ -244,7 +244,7 @@ const total = computed(() => categories.reduce((n, c) => n + c.items.length, 0))
 }
 .answer :deep(pre) {
   margin: .8em 0; padding: 14px 16px; overflow-x: auto; border-radius: 12px;
-  background: #090D1D; border: 1px solid rgba(148,163,220,.18); font-size: 13px; color: #E2E8F0;
+  background: #070A10; border: 1px solid rgba(148,163,184,.14); font-size: 13px; color: #DDE6EF;
 }
 .answer :deep(pre code) { background: none; border: 0; padding: 0; font-size: inherit; color: inherit; }
 </style>

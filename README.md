@@ -19,13 +19,11 @@ x-lang 语言官网：<https://rxlang.github.io>
 
 ## 色彩系统
 
-配色沿用 [GitHub Primer](https://primer.style/foundations/color) 色彩系统：
+暗色技术主题，近黑基底配冷色结构色与高辨识度信号色：
 
-- **语义 token**：只用 functional token（`fgColor-*` / `bgColor-*` / `borderColor-*`）与语义角色（accent / success / done / attention），不直接引用 base 色阶。
-- **token 来源**：`primer/primitives` 官方 `src/tokens/functional/color/*.json5`，dark/light 两套色值定义在 `src/styles/main.css`。
-- **双主题**：Primer token + daisyUI 主题（`primer-dark` / `primer-light`）同步切换，右上角按钮切换并记忆到 localStorage。
-  - dark：`#0D1117` 底 / `#F0F6FC` 字；light：`#ffffff` 底 / `#1f2328` 字
-- **无障碍**：所有文字/按钮组合经 WCAG 校验，正文对比度 ≥ 4.5:1。
+- **语义 token**：统一通过 `fgColor-*` / `bgColor-*` / `borderColor-*` 与语义角色（accent / success / done / attention）引用，dark/light 两套色值定义在 `src/styles/main.css`。
+- **基调**：dark `#05070B` 底 / `#EAF0F6` 字；青色 `#22D3EE` 作为结构强调，酸绿 `#B6F34A` 作为数据与信号色，靛蓝仅用于低强度景深；light `#F6F8FA` 底 / `#0F172A` 字。
+- **双主题**：CSS token 与 daisyUI 主题（`primer-dark` / `primer-light`）同步切换，右上角按钮切换并记忆到 localStorage。
 
 ## 本地开发
 
