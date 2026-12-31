@@ -49,7 +49,7 @@ curl -fsSL https://gitee.com/gitrtcn/x-lang/raw/master/x.install.sh | sh</code><
       },
       {
         q: '字符串与二进制数据如何区分？',
-        a: `字符串以 UTF-8 存储，按码点计数；<code>bytearray</code> / <code>bytes</code> 按字节计数。<code>open(path, "rb").read()</code> 与 <code>socket.http_request</code> 的 <code>body</code> 返回 <code>bytearray</code>；<code>open(path, "wb").write(data)</code> 对 <code>bytearray</code> 按原始字节写入，<code>hashlib</code> 与 <code>openssl.hash</code> 同样对原始字节计算摘要。<code>str</code> 与 <code>bytearray</code> 均提供 <code>decode()</code>（<code>str.decode()</code> 为幂等），<code>str.encode()</code> 返回 <code>bytearray</code>。详见 <a href="/docs/#api/TYPES">类型参考</a>。`,
+        a: `字符串以 UTF-8 存储，按码点计数；<code>bytearray</code> / <code>bytes</code> 按字节计数。<code>open(path, "rb").read()</code> 与 <code>socket.http_request</code> 的 <code>body</code> 返回 <code>bytearray</code>；文本模式（默认 / <code>"r"</code>）严格按 UTF-8 解码，非法字节抛 <code>UnicodeDecodeError</code> 并提示改用 <code>"rb"</code>，不会静默产出乱码；<code>open(path, "wb").write(data)</code> 对 <code>bytearray</code> 按原始字节写入，<code>hashlib</code> 与 <code>openssl.hash</code> 同样对原始字节计算摘要。<code>str</code> 与 <code>bytearray</code> 均提供 <code>decode()</code>（<code>str.decode()</code> 为幂等），<code>str.encode()</code> 返回 <code>bytearray</code>。详见 <a href="/docs/#api/TYPES">类型参考</a>。`,
       },
     ],
   },
