@@ -1,39 +1,13 @@
 <script setup>
 import { ref, computed, watch, onMounted, nextTick } from 'vue'
-import MarkdownIt from 'markdown-it'
-import hljs from 'highlight.js/lib/core'
-import python from 'highlight.js/lib/languages/python'
-import bash from 'highlight.js/lib/languages/bash'
-import json from 'highlight.js/lib/languages/json'
-import cpp from 'highlight.js/lib/languages/cpp'
-import javascript from 'highlight.js/lib/languages/javascript'
 import SiteHeader from './components/SiteHeader.vue'
 import SiteFooter from './components/SiteFooter.vue'
 import AuroraBg from './components/AuroraBg.vue'
 
-// 注册高亮语言（按需，控制体积）
-hljs.registerLanguage('python', python)
-hljs.registerLanguage('bash', bash)
-hljs.registerLanguage('json', json)
-hljs.registerLanguage('cpp', cpp)
-hljs.registerLanguage('javascript', javascript)
-
-const md = new MarkdownIt({
-  html: true,
-  linkify: true,
-  typographer: false,
-  highlight(str, lang) {
-    // x-lang 代码按 python 近似高亮
-    const resolved = (lang === 'x' || lang === 'xlang') ? 'python' : lang
-    if (resolved && hljs.getLanguage(resolved)) {
-      try { return hljs.highlight(str, { language: resolved }).value } catch (_) { /* noop */ }
-    }
-    return md.utils.escapeHtml(str)
-  },
-})
-
-// 用 Vite glob 一次性加载全部 markdown（构建期内联，运行时零请求）
-const modules = import.meta.glob('./content/docs/**/*.md', { query: '?raw', import: 'default', eager: true })
+// 用 Vite glob 一次性加载全部 markdown：
+// plugins/md-highlight.js 在构建期已完成渲染与 Shiki 高亮（复用 x-lang-syntax 的 TextMate 规则），
+// 运行时零高亮库、零请求。
+const modules = import.meta.glob('./content/docs/**/*.md', { import: 'default', eager: true })
 
 function pathToId(p) {
   return p.replace('./content/docs/', '').replace(/\.md$/, '')
@@ -43,9 +17,9 @@ function titleFrom(path, content) {
   return m ? m[1].trim() : path.split('/').pop()
 }
 
-const docs = Object.entries(modules).map(([path, content]) => {
+const docs = Object.entries(modules).map(([path, doc]) => {
   const id = pathToId(path)
-  return { id, title: titleFrom(id, content), content, path: id.split('/').slice(0, -1).join('/') }
+  return { id, title: titleFrom(id, doc.raw), html: doc.html, content: doc.raw, path: id.split('/').slice(0, -1).join('/') }
 }).sort((a, b) => a.id.localeCompare(b.id))
 const byId = Object.fromEntries(docs.map(d => [d.id, d]))
 
@@ -75,14 +49,6 @@ const results = computed(() => {
 })
 
 const currentDoc = computed(() => byId[currentId.value] || docs[0])
-const renderedHtml = computed(() => {
-  const html = md.render(currentDoc.value.content)
-  let i = 0
-  return html.replace(/<h([23])>([\s\S]*?)<\/h\1>/g, (_, n, inner) => {
-    const id = `sec-${i++}`
-    return `<h${n} id="${id}">${inner}<a class="anchor" href="#${id}" aria-label="本小节锚点">#</a></h${n}>`
-  })
-})
 
 function navigate(id, closeSidebar = true) {
   if (!byId[id]) return
@@ -91,36 +57,6 @@ function navigate(id, closeSidebar = true) {
   if (closeSidebar) sidebarOpen.value = false
   window.location.hash = id
   window.scrollTo({ top: 0 })
-}
-
-// 内部 .md 链接改为站内 hash 跳转；外链新标签打开
-// 手动拼 <a> 标签，避免依赖 markdown-it 的 self.renderToken 上下文
-md.renderer.rules.link_open = function (tokens, idx) {
-  const token = tokens[idx]
-  const href = token.attrGet('href') || ''
-  if (/^https?:\/\//.test(href)) {
-    token.attrSet('target', '_blank')
-    token.attrSet('rel', 'noopener noreferrer')
-  } else if (href.endsWith('.md')) {
-    // 相对当前文档目录解析目标 id
-    let target = href.replace(/\.md$/, '').replace(/#.*$/, '')
-    if (target && !target.startsWith('/')) {
-      const dir = currentDoc.value.id.includes('/') ? currentDoc.value.id.slice(0, currentDoc.value.id.lastIndexOf('/')) : ''
-      const parts = (dir ? dir + '/' + target : target).split('/')
-      const stack = []
-      for (const seg of parts) {
-        if (!seg || seg === '.') continue
-        if (seg === '..') stack.pop()
-        else stack.push(seg)
-      }
-      target = stack.join('/')
-    } else {
-      target = target.replace(/^\//, '')
-    }
-    if (byId[target]) token.attrSet('href', '#' + target)
-  }
-  const attrs = (token.attrs || []).map(([k, v]) => ` ${k}="${md.utils.escapeHtml(v)}"`).join('')
-  return `<a${attrs}>`
 }
 
 function syncHash() {
@@ -211,7 +147,7 @@ watch(currentId, () => nextTick(() => {
         <span>docs/{{ currentDoc.id }}.md</span>
         <span class="hidden sm:inline">x-lang docs · MIT</span>
       </div>
-      <article class="md-body card-surface !p-5 sm:!p-8 md:!p-10" v-html="renderedHtml"></article>
+      <article class="md-body card-surface !p-5 sm:!p-8 md:!p-10" v-html="currentDoc.html"></article>
 
       <div class="mt-6 flex flex-wrap gap-3 text-xs">
         <a href="https://github.com/rxlang/x-lang/tree/master/docs" target="_blank" rel="noopener" class="btn-secondary !py-2 !px-3.5">

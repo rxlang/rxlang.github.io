@@ -1,45 +1,23 @@
 <script setup>
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
-import MarkdownIt from 'markdown-it'
-import hljs from 'highlight.js/lib/core'
-import bash from 'highlight.js/lib/languages/bash'
-import json from 'highlight.js/lib/languages/json'
-import cpp from 'highlight.js/lib/languages/cpp'
-import python from 'highlight.js/lib/languages/python'
 import SiteHeader from './components/SiteHeader.vue'
 import SiteFooter from './components/SiteFooter.vue'
 import AuroraBg from './components/AuroraBg.vue'
 
-hljs.registerLanguage('bash', bash)
-hljs.registerLanguage('json', json)
-hljs.registerLanguage('cpp', cpp)
-hljs.registerLanguage('python', python)
-
-const md = new MarkdownIt({
-  html: true, linkify: true, typographer: false,
-  highlight(str, lang) {
-    const resolved = (lang === 'x' || lang === 'xlang') ? 'python' : lang
-    if (resolved && hljs.getLanguage(resolved)) {
-      try { return hljs.highlight(str, { language: resolved }).value } catch (_) {}
-    }
-    return md.utils.escapeHtml(str)
-  },
-})
-
-// 协议文档构建期内联
-import protocolRaw from './content/registry/PROTOCOL.md?raw'
+// 协议文档构建期内联并完成 Shiki 高亮（见 plugins/md-highlight.js）
+import protocolDoc from './content/registry/PROTOCOL.md'
 
 const REGISTRY = 'https://registry.rtcnnavext.de5.net'
 const API = 'https://api.rtcnnavext.de5.net'
 const GITHUB = 'https://github.com/rxlang/x-lang'
 
-const rendered = computed(() => md.render(protocolRaw))
+const rendered = computed(() => protocolDoc.html)
 // 从 markdown 抽取 h2 作为目录
 const toc = computed(() => {
   const out = []
   const re = /^##\s+(.+)$/gm
   let m
-  while ((m = re.exec(protocolRaw))) {
+  while ((m = re.exec(protocolDoc.raw))) {
     const title = m[1].trim()
     const id = 'sec-' + out.length
     out.push({ title, id })

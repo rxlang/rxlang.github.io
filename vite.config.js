@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
+import { markdownHighlightPlugin } from './plugins/md-highlight.js'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 
@@ -8,7 +9,7 @@ const root = fileURLToPath(new URL('.', import.meta.url))
 // 构建后 dist 目录结构天然对应 GitHub Pages 的子路径，无需 SPA 404 技巧。
 export default defineConfig({
   base: '/',
-  plugins: [vue()],
+  plugins: [vue(), markdownHighlightPlugin()],
   build: {
     outDir: 'dist',
     emptyOutDir: true,

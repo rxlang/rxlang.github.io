@@ -15,7 +15,7 @@ x-lang 语言官网：<https://rxlang.github.io>
 - **Vue 3** + **Vite 6**（多页构建，产出对应子路径的静态文件，无需 SPA 404 技巧）
 - **Tailwind CSS 3** + **daisyUI 4**（组件与布局）
 - **Boxicons**（SVG 图标库）
-- **markdown-it** + **highlight.js**（文档渲染与代码高亮）
+- **markdown-it** + **Shiki**（构建期文档渲染与代码高亮，复用 [rxlang/x-lang-syntax](https://github.com/rxlang/x-lang-syntax) 的 TextMate 规则；运行时零高亮库）
 
 ## 色彩系统
 
@@ -43,12 +43,20 @@ src/
   components/                                    # 共享导航/页脚/主题按钮
   composables/useTheme.js                        # 主题切换逻辑
   content/docs/                                  # 从 x-lang/docs 同步的 markdown
+  highlight/x-lang.tmLanguage.json               # 来自 x-lang-syntax 的 TextMate 语法
+  highlight/themes.js                            # Shiki 暗/亮双主题（对齐站点配色）
   styles/main.css                                # Primer token + Tailwind + markdown 样式
+plugins/md-highlight.js                          # 构建期渲染 + Shiki 高亮 Vite 插件
+scripts/sync-syntax.sh                           # 从 x-lang-syntax 同步语法规则
 public/assets/                                   # 组织 logo（来自 rxlang/rxlang）
 .github/workflows/deploy.yml                     # 构建并部署到 GitHub Pages
 ```
 
-> **文档同步**：`src/content/docs/` 是 `rxlang/x-lang` 仓库 `docs/` 的副本。上游文档更新后，重新复制对应 markdown 即可。
+> **文档同步**：`src/content/docs/` 是 `rxlang/x-lang` 仓库 `docs/` 的副本。上游文档更新后，执行 `sh ../x-lang/scripts/sync-docs.sh .` 同步。
+>
+> **语法高亮同步**：`src/highlight/x-lang.tmLanguage.json` 是 `rxlang/x-lang-syntax` 的副本。上游新增关键字 / 运算符 / 上下文关键字后，执行 `npm run sync:syntax`（或 `sh scripts/sync-syntax.sh ../x-lang-syntax`）更新，再 `npm run build`。插件把 ```` ```x ```` / ```` ```xlang ```` / ```` ```python ```` 围栏统一按 `source.xlang` 高亮（官网文档中的 Python 围栏装的都是 x-lang 代码），其余语言用 Shiki 内建语法。
+>
+> **主题联动**：Shiki 输出 `--shiki-light` / `--shiki-dark` CSS 变量，由 `main.css` 按 `data-color-mode` 切换，跟随站点右上角主题按钮。
 
 ## 部署
 

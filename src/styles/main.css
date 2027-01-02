@@ -323,15 +323,18 @@
 .md-body img { max-width: 100%; border-radius: 10px; }
 .md-body hr { border: 0; height: 1px; background: var(--borderColor-default); margin: 2em 0; }
 
-/* highlight.js —— 冷色语法配色 */
-.md-body .hljs-keyword, .md-body .hljs-selector-tag, .md-body .hljs-literal, .md-body .hljs-type { color: #7DD3FC; }
-.md-body .hljs-title, .md-body .hljs-title.function_, .md-body .hljs-section, .md-body .hljs-built_in, .md-body .hljs-class .hljs-title { color: #67E8F9; }
-.md-body .hljs-string, .md-body .hljs-attr, .md-body .hljs-template-variable, .md-body .hljs-regexp, .md-body .hljs-addition { color: #B6F34A; }
-.md-body .hljs-number, .md-body .hljs-symbol, .md-body .hljs-bullet, .md-body .hljs-link { color: #FB923C; }
-.md-body .hljs-comment, .md-body .hljs-quote, .md-body .hljs-deletion, .md-body .hljs-meta { color: #64748B; }
-.md-body .hljs-variable, .md-body .hljs-params, .md-body .hljs-attribute { color: #DDE6EF; }
-.md-body .hljs-emphasis { font-style: italic; }
-.md-body .hljs-strong { font-weight: 700; }
+/* Shiki 构建期高亮 —— 复用 x-lang-syntax 的 TextMate 规则，按站点主题切换双色板 */
+.md-body pre.shiki {
+  background: var(--shiki-dark-bg, #070A10);
+  color: var(--shiki-dark, #DDE6EF);
+}
+.md-body pre.shiki span { color: var(--shiki-dark, #DDE6EF); }
+[data-color-mode="light"] .md-body pre.shiki {
+  background: var(--shiki-light-bg, #F6F8FA);
+  color: var(--shiki-light, #1F2328);
+}
+[data-color-mode="light"] .md-body pre.shiki span { color: var(--shiki-light, #1F2328); }
+.md-body pre.shiki code { font-family: theme('fontFamily.mono'); font-size: inherit; }
 
 i.bx { line-height: 1; vertical-align: middle; }
 
